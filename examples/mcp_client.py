@@ -36,11 +36,12 @@ async def agent(question: str) -> str:
             }
             for o in await serveur.list_tools()
         ]
-        with ta.agent("lecteur", task=question):
+        with ta.agent("lecteur", task=question) as execution:
             for _ in range(12):
                 message = demander(http, messages, outils)
                 messages.append(message)
                 if not message.get("tool_calls"):
+                    execution.output(message["content"])
                     return message["content"]
                 for demande in message["tool_calls"]:
                     nom = demande["function"]["name"]

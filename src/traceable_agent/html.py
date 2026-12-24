@@ -140,8 +140,7 @@ def _content(step: Step, seen: set[str]) -> list[tuple[str, Any]]:
             blocks.insert(0, (f"Messages déjà montrés plus haut : {known}", None))
         for message in step.messages(c.OUTPUT):
             seen.add(_key(message))
-            if step.kind == "model":
-                blocks += _message(message)
+            blocks += _message(message)
     if step.kind in ("tool", "decision"):
         for title, key in (("Arguments", c.ARGS), ("Résultat", c.RESULT), ("Motif", c.REASON)):
             if key in a:
@@ -157,7 +156,7 @@ def _content(step: Step, seen: set[str]) -> list[tuple[str, Any]]:
     return blocks
 
 
-ROLES = {"user": "Utilisateur", "assistant": "Réponse du modèle", "system": "Consigne"}
+ROLES = {"user": "Utilisateur", "assistant": "Réponse", "system": "Consigne"}
 
 
 def _message(message: dict[str, Any]) -> list[tuple[str, Any]]:

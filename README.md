@@ -36,7 +36,7 @@ import traceable_agent as ta
 
 ta.start("traces", service="mon-agent")
 
-with ta.agent("mon-agent", task=question):
+with ta.agent("mon-agent", task=question) as execution:
     with ta.model_call("chat", messages) as appel:
         reponse = ...
         appel.output(reponse.texte, tool_calls=reponse.outils)
@@ -44,7 +44,14 @@ with ta.agent("mon-agent", task=question):
         texte = outil.result(lire(**args))          # ou outil.error("...") s'il échoue sans lever
     ta.not_run("lire", "hors périmètre", args=args, id=id)   # refusé par votre code
     ta.check("taux plausible", False, "340 %")               # contrôle de votre code
+    execution.output(reponse_finale)                         # ce que l'utilisateur a reçu
 ```
+
+Trois habitudes qui changent tout, apprises en branchant de vrais projets :
+
+- **une erreur rendue comme un texte** (« ERREUR SQL : … ») a l'air d'un succès : la déclarer avec `outil.error(...)` ou `ta.check(...)` ;
+- **un résultat vide rendu comme un texte** (« aucune correspondance ») aussi : `ta.check("trouve quelque chose", False)` ;
+- **garder la réponse finale** : votre code a pu remplacer celle du modèle.
 
 `@ta.step` suit une fonction quelconque. Il en faut un sur les nœuds LangGraph dessinés à la main : l'instrumentation ne voit que les modèles et les outils.
 
@@ -65,11 +72,11 @@ Un fichier `.open.jsonl` qui reste signale une exécution interrompue, ou encore
 
 Les messages, arguments et résultats sont gardés **en clair**, dans des fichiers lisibles par vous seul. Les clés et mots de passe de forme courante sont masqués avant l'écriture ; ce filtre n'est pas une garantie, et il ne connaît pas les données personnelles. Pour les ajouter : `ta.start(mask=ma_fonction)`. Pour ne garder aucun contenu : `ta.start(content="none")`, mais le diagnostic ne voit alors plus les appels refusés ou répétés, sauf ceux que votre code déclare.
 
-`traces/` doit être dans le `.gitignore` de votre projet.
+`traces/` doit être dans le `.gitignore` de votre projet. Pour que ses tests n'écrivent pas de traces : `OTEL_SDK_DISABLED=true`.
 
 ## Envoyer vers Langfuse ou un collecteur
 
-Sans contenu par défaut ; `--with-content` pour tout envoyer. L'envoi n'a été essayé que sur un faux collecteur local.
+Sans contenu par défaut ; `--with-content` pour tout envoyer. Essayé sur Langfuse 4.83 : arbre, tokens et erreurs s'affichent, les refus et contrôles échoués portent l'étiquette « Warning ». Une répétition ou un appel oublié n'y apparaît pas : ces signaux viennent de `traceable diagnose`.
 
 ```bash
 uv run traceable export <fichier> --to http://localhost:4318

@@ -80,11 +80,12 @@ def executer(id: str, nom: str, args: dict) -> str:
 def agent(question: str) -> str:
     client = commun.client_http(commun.REPLIQUES)
     messages = [{"role": "user", "content": question}]
-    with ta.agent("lecteur", task=question):
+    with ta.agent("lecteur", task=question) as execution:
         for _ in range(TOURS_MAX):
             message = demander(client, messages)
             messages.append(message)
             if not message.get("tool_calls"):
+                execution.output(message["content"])
                 return message["content"]
             for demande in message["tool_calls"]:
                 nom = demande["function"]["name"]

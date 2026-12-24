@@ -75,6 +75,8 @@ def _message(error: BaseException) -> str:
 
 
 class ModelCall:
+    """Un appel de modele, ou une execution entiere : les deux finissent par une reponse."""
+
     def __init__(self, span: Span) -> None:
         self._span = span
 
@@ -113,16 +115,16 @@ class ToolCall:
 
 
 @contextmanager
-def agent(name: str, task: Any = None, conversation: str | None = None) -> Iterator[None]:
-    """Une execution de l'agent, du debut a la fin."""
+def agent(name: str, task: Any = None, conversation: str | None = None) -> Iterator[ModelCall]:
+    """Une execution de l'agent, du debut a la fin. `.output(texte)` : ce qu'il a repondu."""
     attributes = {
         c.OPERATION: "invoke_agent",
         c.AGENT: name,
         c.CONVERSATION: conversation,
         c.INPUT: None if task is None else to_json([_standard({"role": "user", "content": task})]),
     }
-    with _span(f"invoke_agent {name}", attributes):
-        yield
+    with _span(f"invoke_agent {name}", attributes) as span:
+        yield ModelCall(span)
 
 
 @contextmanager

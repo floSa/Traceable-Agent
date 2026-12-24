@@ -53,6 +53,17 @@ class Balises(HTMLParser):
         self.attributs += attrs
 
 
+def test_reponse_finale_dans_la_page(dossier, capsys):
+    """Vu en vrai : le code avait remplace la reponse du modele, et rien ne le montrait."""
+    with ta.agent("a", task="décembre ?") as execution:
+        with ta.model_call("faux") as appel:
+            appel.output("Aucune commande en décembre.")
+        execution.output("10 lignes retournées")
+    main(["html", str(dossier.files()[0])])
+    page = open(capsys.readouterr().out.strip(), encoding="utf-8").read()
+    assert "Aucune commande en décembre." in page and "10 lignes retournées" in page
+
+
 def test_html_hostile(dossier, capsys):
     with ta.agent(PIEGE, task=PIEGE):
         with ta.model_call(PIEGE, [{"role": PIEGE, "content": PIEGE}]) as appel:
