@@ -23,6 +23,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Callable, Iterable, Sequence
 
 import httpx
+import traceable_agent as ta
 from pydantic import BaseModel, ValidationError
 
 from engine.config import LLMConfig
@@ -92,6 +93,17 @@ def extract_json(text: str) -> str:
     raise ValueError("objet JSON non termine")
 
 
+def _outils_demandes(text: str) -> list[dict[str, Any]]:
+    """Pour la trace : l'outil que la reponse demande, ecrit dans son JSON."""
+    try:
+        payload = json.loads(extract_json(text))
+    except ValueError:
+        return []
+    if payload.get("action") != "call_tool" or not payload.get("tool"):
+        return []
+    return [{"name": payload["tool"], "arguments": payload.get("args") or {}}]
+
+
 def schema_hint(schema: type[BaseModel]) -> str:
     return json.dumps(schema.model_json_schema(), ensure_ascii=False, indent=2)
 
@@ -146,13 +158,19 @@ class BaseProvider(ABC):
             # basculer le provider en mode prompt des le premier appel.
             native = self._supports_native_schema()
             sys_prompt = system if native else f"{system}\n\n{self._json_instructions(schema)}"
-            text, usage = self._raw(
-                sys_prompt,
-                prompt + (FINAL_DIRECTIVE if self.final_directive else ""),
-                schema,
-                max_tokens,
-                native,
-            )
+            demande = prompt + (FINAL_DIRECTIVE if self.final_directive else "")
+            messages = [
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": demande},
+            ]
+            with ta.model_call(getattr(self, "model", type(self).__name__), messages) as appel:
+                text, usage = self._raw(sys_prompt, demande, schema, max_tokens, native)
+                appel.output(
+                    text,
+                    tool_calls=_outils_demandes(text),
+                    input_tokens=usage.prompt_tokens,
+                    output_tokens=usage.completion_tokens,
+                )
             total = total + usage
             self.calls += 1
 
@@ -172,6 +190,8 @@ class BaseProvider(ABC):
                     last_error = _flatten_errors(exc)
                 except (ValueError, json.JSONDecodeError) as exc:
                     last_error = f"- la reponse n'etait pas du JSON exploitable : {exc}"
+
+            ta.check(f"reponse conforme a {schema.__name__}", False, last_error)
 
             # --- retry a feedback : le modele recoit son erreur, pas un reset
             prompt = (

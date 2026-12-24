@@ -30,6 +30,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+import traceable_agent as ta
+
 from engine.checks.values import missing_values, table_numbers
 from engine.schemas import Check, CheckOutcome, Task, TaskResult
 
@@ -250,6 +252,8 @@ def apply_gate(
         prose=f"{result.summary}\n{result.insight}",
         tables=getattr(pack, "tables_produites", []),
     )
+    for o in rapport.outcomes:
+        ta.check(f"{task.id} {o.label or o.kind}", o.passed if o.applicable else None, o.detail)
     if on_event is not None:
         on_event("checks", {"task": task, "report": rapport})
     if rapport.failed and binding:

@@ -12,6 +12,7 @@ dependencies = [
     "typer>=0.15",
     "rich>=13.9",
     "jinja2>=3.1",
+    "agent-tracable",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +23,9 @@ inv = "engine.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=8.3"]
+
+[tool.uv.sources]
+agent-tracable = { path = "../..", editable = true }
 
 [build-system]
 requires = ["hatchling"]

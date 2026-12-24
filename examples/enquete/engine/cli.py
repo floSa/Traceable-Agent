@@ -21,6 +21,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import traceable_agent as ta
 import typer
 from pydantic import ValidationError
 from rich.console import Console
@@ -234,10 +235,14 @@ def _executer(slug: str, config: str, single_step: bool, retry_blocked: bool) ->
         elif kind == "stop_eval" and payload["entry"].fired:
             console.print(f"  [yellow]critere d'arret : {payload['entry'].reason}[/yellow]")
 
-    outcome = loop_module.run(
-        store, cfg, _provider(cfg), retry_blocked=retry_blocked,
-        single_step=single_step, on_event=evenement,
-    )
+    journal = ta.start("traces", service="enquete")
+    with ta.agent(f"enquete {slug}", task=plan.brief.question):
+        outcome = loop_module.run(
+            store, cfg, _provider(cfg), retry_blocked=retry_blocked,
+            single_step=single_step, on_event=evenement,
+        )
+    if journal.last:
+        console.print(f"\ntrace : {journal.last}", soft_wrap=True)
 
     console.print(
         f"\n[bold]Arret :[/bold] {outcome.reason} — "

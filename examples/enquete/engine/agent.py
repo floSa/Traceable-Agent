@@ -14,6 +14,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import traceable_agent as ta
+
 from engine.config import Config
 from engine.context import build_context, render_task
 from engine.plan import PlanStore
@@ -50,6 +52,18 @@ def run_task(
     store: PlanStore | None = None,
 ) -> TaskResult:
     """Execute une tache et rend son resultat. N'ecrit rien dans le plan."""
+    with ta.agent(f"tache {task.id}", task=task.question):
+        return _run_task(plan, task, pack, provider, cfg, store)
+
+
+def _run_task(
+    plan: Plan,
+    task: Task,
+    pack: ToolPack,
+    provider: BaseProvider,
+    cfg: Config,
+    store: PlanStore | None,
+) -> TaskResult:
     budget_tokens = min(cfg.agent.max_tokens, plan.budget_tokens_per_task)
     system = f"{SYSTEM}\n\n## Outils a ta disposition\n{pack.describe()}"
     context = build_context(plan, task, cfg.context)
@@ -76,12 +90,16 @@ def run_task(
     for turn in range(cfg.agent.max_tool_calls + 1):
         restant = budget_tokens - usage.total
         if restant <= 0:
-            return blocked(f"budget de tokens epuise ({budget_tokens} tokens)")
+            motif = f"budget de tokens epuise ({budget_tokens} tokens)"
+            ta.not_run("(tour suivant)", motif, kind="budget")
+            return blocked(motif)
         if turn == cfg.agent.max_tool_calls:
-            return blocked(
+            motif = (
                 f"budget d'outils epuise ({cfg.agent.max_tool_calls} appels) "
                 "sans reponse finale"
             )
+            ta.not_run("(tour suivant)", motif, kind="budget")
+            return blocked(motif)
 
         user = "\n\n".join(
             filter(
@@ -126,6 +144,7 @@ def run_task(
         name, args = step.tool or "", dict(step.args or {})
         verdict = pack.validate(name, args)
         if isinstance(verdict, Refus):
+            ta.not_run(name, verdict.reason, args=args)
             tool_calls += 1
             observations.append(
                 f"### tour {tool_calls} — `{name}({args})` REFUSE\n{verdict.reason}"
@@ -139,6 +158,7 @@ def run_task(
         # pas payer deux fois pour la meme reponse.
         signature = f"{name}:{json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)}"
         if signature in deja_vus:
+            ta.not_run(name, "appel exact deja passe", kind="repeated", args=args)
             tool_calls += 1
             observations.append(
                 f"### tour {tool_calls} — `{name}({args})` DEJA FAIT\n"
@@ -148,7 +168,12 @@ def run_task(
             )
             continue
 
-        result = pack.call(name, args)
+        with ta.tool_call(name, args) as outil:
+            result = pack.call(name, args)
+            if result.ok:
+                outil.result(result.content)
+            else:
+                outil.error(result.error)
         tool_calls += 1
 
         trace = pack.artifact(name, args, result)
