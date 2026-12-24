@@ -52,8 +52,22 @@ SECRET_PAIR = re.compile(
 )
 
 
+# Chercher un mot coute dix fois moins qu'une expression : elles ne servent que
+# si l'un de leurs debuts possibles est dans le texte.
+TOKEN_HINTS = ("bearer", "basic", "sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "akia")
+PAIR_HINTS = (
+    "apikey", "api_key", "api-key", "password", "passwd", "secret", "authorization",
+    "accesstoken", "access_token", "access-token",
+)  # fmt: skip
+
+
 def mask_secrets(text: str) -> str:
-    return SECRET_PAIR.sub(rf"\1{MASKED}", SECRETS.sub(MASKED, text))
+    lower = text.lower()
+    if any(hint in lower for hint in TOKEN_HINTS):
+        text = SECRETS.sub(MASKED, text)
+    if any(hint in lower for hint in PAIR_HINTS):
+        text = SECRET_PAIR.sub(rf"\1{MASKED}", text)
+    return text
 
 
 def to_json(value: Any) -> str:

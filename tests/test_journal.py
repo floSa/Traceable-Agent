@@ -8,6 +8,7 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -67,6 +68,9 @@ def test_resultat_tres_long(dossier):
         "Bearer abcdef123456",
         "Authorization: Basic abcdefgh",
         "ghp_abcdefghijklmnopqrstuvwxyz",
+        "AKIAABCDEFGHIJKLMNOP",
+        "API-KEY: valeursecrete",
+        "accessToken=valeursecrete",
         'api_key="valeursecrete"',
         "MOTDEPASSE_PASSWORD=valeursecrete",
         '{"password": "valeursecrete"}',
@@ -82,7 +86,7 @@ def test_secret_masque_partout(dossier, secret):
         ta.check("c", True, secret)
     texte = dossier.text()
     assert texte.count("[masqué]") >= 7
-    for morceau in ("abcdef", "valeursecrete"):
+    for morceau in ("abcdef", "ABCDEF", "valeursecrete"):
         assert morceau not in texte
 
 
@@ -261,3 +265,14 @@ assert len(deja.get_finished_spans()) == 1
     subprocess.run([sys.executable, "-c", programme], check=True)
     (fichier,) = tmp_path.glob("*/*.jsonl")
     assert len(fichier.read_text().splitlines()) == 1
+
+
+def test_surcout(dossier):
+    """Large : une machine chargee ne doit pas faire echouer la suite."""
+    message = [{"role": "user", "content": "mot simple " * 9000}]  # 100 Ko
+    debut = time.perf_counter()
+    with ta.agent("a"):
+        for _ in range(100):
+            with ta.model_call("faux", message):
+                pass
+    assert time.perf_counter() - debut < 5
