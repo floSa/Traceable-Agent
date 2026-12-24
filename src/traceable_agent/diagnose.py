@@ -103,10 +103,10 @@ def _one_step(step: Step) -> Iterator[Signal]:
             yield Signal(step, rule, detail)
     if step.kind == "decision":
         reason = step.attributes.get(c.REASON) or "motif non enregistré"
-        yield Signal(step, str(step.attributes[c.DECISION]), f"{step.tool} : {reason}")
+        yield Signal(step, str(step.attributes[c.DECISION]), f"{step.tool} : {_short(reason, 300)}")
     if step.kind == "check" and step.attributes.get(c.CHECK_LABEL) == "fail":
         detail = step.attributes.get(c.CHECK_DETAIL) or "sans détail"
-        yield Signal(step, "check_failed", f"{step.attributes[c.CHECK]} : {detail}")
+        yield Signal(step, "check_failed", f"{step.attributes[c.CHECK]} : {_short(detail, 300)}")
     if step.kind == "model":
         reasons = {str(r).lower() for r in step.value(c.FINISH) or ()}
         if reasons & {"length", "max_tokens"}:
