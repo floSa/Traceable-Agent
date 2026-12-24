@@ -109,6 +109,14 @@ def test_outil_qui_leve_puis_corrige(dossier):
     assert dossier.signals() == [(3, "tool_error")]
 
 
+def test_outil_qui_rend_une_erreur_sans_lever(dossier):
+    with ta.agent("a"), ta.tool_call("lire") as appel:  # 2
+        appel.error("table inconnue")
+    (signal,) = diagnose(dossier.trace())
+    assert (signal.step.number, signal.rule) == (2, "tool_error")
+    assert "table inconnue" in signal.detail
+
+
 def test_echec_ignore(dossier):
     with ta.agent("a"):
         tour(demande("lire", {}, "1"))

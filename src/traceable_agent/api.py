@@ -106,6 +106,11 @@ class ToolCall:
         self._span.set_attribute(c.RESULT, to_json(value))
         return value
 
+    def error(self, detail: str, kind: str = "ToolError") -> None:
+        """L'outil a echoue sans lever d'exception."""
+        self._span.set_attribute(c.ERROR, kind)
+        self._span.set_status(Status(StatusCode.ERROR, detail))
+
 
 @contextmanager
 def agent(name: str, task: Any = None, conversation: str | None = None) -> Iterator[None]:
