@@ -40,6 +40,19 @@ def test_refus_repetition_et_reponse_rejetee(store, corpus, tmp_path):
     assert [s.tool for s in trace.steps if s.kind == "tool"] == ["read"]
 
 
+def test_recherche_sans_resultat(store, corpus, tmp_path):
+    """Vu en vrai : cinq recherches vides, puis « aucune trace », alors que le corpus en parlait."""
+    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))))
+    cfg.root = tmp_path
+    ta.start(tmp_path / "traces")
+    with ta.agent("enquete"):
+        rien = appel("grep", pattern="introuvable", glob="**/*.md")
+        run(store, cfg, FakeProvider(script=[rien, FIN]), single_step=True)
+    (trace,) = load((tmp_path / "traces").glob("*/*.jsonl"))
+    (signal,) = diagnose(trace)
+    assert signal.step.title == "contrôle grep trouve quelque chose"
+
+
 def test_reponse_coupee_par_la_limite(tmp_path):
     def couper(requete):
         choix = {"message": {"content": '{"action": "final_ans'}, "finish_reason": "length"}

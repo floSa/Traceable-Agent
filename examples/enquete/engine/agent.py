@@ -174,6 +174,9 @@ def _run_task(
                 outil.result(result.content)
             else:
                 outil.error(result.error)
+        # « (aucune correspondance) » est un texte : seul le pack sait que c'est vide
+        if 0 in (result.meta.get(k) for k in ("matches", "files_matched", "rows")):
+            ta.check(f"{name} trouve quelque chose", False, result.content)
         tool_calls += 1
 
         trace = pack.artifact(name, args, result)
