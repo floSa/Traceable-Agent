@@ -1,0 +1,194 @@
+"""Des regles de code qui disent ou regarder. Aucun modele.
+
+Un signal n'est pas une explication : une erreur corrigee au tour suivant en est
+un aussi. Et une execution sans signal n'est pas une execution juste.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from dataclasses import dataclass
+from itertools import zip_longest
+from typing import Any
+
+from traceable_agent import conventions as c
+from traceable_agent.reader import Request, Step, Trace
+
+LABELS = {
+    "tool_error": "outil en erreur",
+    "model_error": "appel de modèle en erreur",
+    "step_error": "étape en erreur",
+    "run_error": "exécution arrêtée par une erreur",
+    "refused": "appel refusé",
+    "repeated": "appel répété",
+    "budget": "budget épuisé",
+    "limit": "limite atteinte",
+    "requested_not_run": "demandé, pas exécuté",
+    "args_changed": "arguments modifiés",
+    "truncated_answer": "réponse coupée",
+    "never_finished": "commencé, jamais fini",
+    "check_failed": "contrôle échoué",
+    "error_ignored": "réponse finale juste après un échec",
+    "empty_result": "résultat vide",
+}
+
+
+@dataclass(frozen=True)
+class Signal:
+    step: Step
+    rule: str
+    detail: str
+
+    @property
+    def label(self) -> str:
+        return LABELS.get(self.rule, self.rule)
+
+
+def diagnose(trace: Trace) -> list[Signal]:
+    """Les signaux, dans l'ordre du temps."""
+    found = [s for step in trace.steps for s in _one_step(step)]
+    by_agent: dict[int, list[Step]] = {}
+    for step in trace.steps:
+        by_agent.setdefault(id(step.agent), []).append(step)
+    for steps in by_agent.values():
+        found += _one_agent(sorted(steps, key=lambda s: s.start))
+    return sorted(found, key=lambda s: (s.step.start, s.step.number))
+
+
+def blind_spots(trace: Trace) -> list[str]:
+    """Ce que les regles n'ont pas pu verifier : le silence n'est pas une preuve."""
+    calls = [s for s in trace.steps if s.kind == "model"]
+    notes = []
+    if not calls:
+        notes.append("Aucun appel de modèle enregistré : appels refusés ou répétés invisibles.")
+    elif not any(s.messages(c.OUTPUT) for s in calls):
+        notes.append("Contenu non enregistré : appels refusés, répétés ou modifiés invisibles.")
+    for step in trace.steps:
+        if step.kind == "check" and step.attributes.get(c.CHECK_LABEL) == "not_applicable":
+            detail = step.attributes.get(c.CHECK_DETAIL) or "sans détail"
+            notes.append(f"Contrôle non vérifiable : {step.attributes[c.CHECK]} ({detail}).")
+    if trace.bad_lines:
+        notes.append(f"{trace.bad_lines} ligne(s) illisible(s) dans les fichiers.")
+    return notes
+
+
+def outcome(trace: Trace) -> str:
+    roots = trace.roots
+    if any(s.end is None for s in roots):
+        return "interrompue, ou encore en cours"
+    failed = next((s for s in roots if s.failed), None)
+    return f"arrêtée sur {failed.error}" if failed else "terminée"
+
+
+# --- regles sur une etape seule ----------------------------------------------
+
+
+def _one_step(step: Step) -> Iterator[Signal]:
+    if step.end is None:
+        if all(child.end is not None for child in step.children):
+            yield Signal(step, "never_finished", step.name)
+        return
+    if step.failed:
+        # une erreur qui remonte est signalee la ou elle nait, puis au sommet
+        born_here = not any(child.error == step.error for child in step.children)
+        detail = f"{step.tool or step.name} : {step.error}"
+        if step.message:
+            detail += f" ({_short(step.message)})"
+        if step.kind == "agent":
+            # un agent qui en enveloppe directement un autre : un seul signal, au sommet
+            above = step.parent
+            if not (above and above.kind == "agent" and above.error == step.error):
+                yield Signal(step, "run_error", detail)
+        elif born_here:
+            rule = {"tool": "tool_error", "model": "model_error"}.get(step.kind, "step_error")
+            yield Signal(step, rule, detail)
+    if step.kind == "decision":
+        reason = step.attributes.get(c.REASON) or "motif non enregistré"
+        yield Signal(step, str(step.attributes[c.DECISION]), f"{step.tool} : {reason}")
+    if step.kind == "check" and step.attributes.get(c.CHECK_LABEL) == "fail":
+        detail = step.attributes.get(c.CHECK_DETAIL) or "sans détail"
+        yield Signal(step, "check_failed", f"{step.attributes[c.CHECK]} : {detail}")
+    if step.kind == "model":
+        reasons = {str(r).lower() for r in step.value(c.FINISH) or ()}
+        if reasons & {"length", "max_tokens"}:
+            yield Signal(step, "truncated_answer", "limite de tokens atteinte")
+    if step.kind == "tool" and not step.failed and step.value(c.RESULT) in ("", [], {}):
+        yield Signal(step, "empty_result", step.tool)
+
+
+# --- regles sur les tours d'un meme agent --------------------------------------
+
+
+def _one_agent(steps: list[Step]) -> Iterator[Signal]:
+    """Rapproche ce que le modele a demande de ce qui a ete execute."""
+    turns = [s for s in steps if s.kind == "model"]
+    seen: dict[str, int] = {}
+    for turn, following in zip_longest(turns, turns[1:]):
+        done = [
+            s
+            for s in steps
+            if s.kind in ("tool", "decision")
+            and s.start >= turn.start
+            and (following is None or s.start < following.start)
+        ]
+        replies = following.replies if following else {}
+        trouble = any(s.failed or s.kind == "decision" for s in done)
+        waiting = list(done)
+        for request in turn.requests:
+            run = _match(request, waiting)
+            if run:
+                waiting.remove(run)
+            elif following:  # sans tour suivant : pause, ou reponse structuree
+                trouble = True
+                reply = replies.get(request.id)
+                detail = f"{request.name}({_short(request.args)})"
+                yield Signal(turn, "requested_not_run", detail + (f" → {_short(reply)}" if reply else ""))
+            if run and (changed := _changed(request, run)):
+                yield Signal(run, "args_changed", f"{request.name} : {changed}")
+            if run and run.kind == "decision" and run.attributes[c.DECISION] == "repeated":
+                continue
+            result = _result(run) if run else replies.get(request.id)
+            key = _canonical([request.name, request.args, result])
+            if request.args is not None and key in seen:
+                same = f"{request.name}, mêmes arguments et même résultat qu'à l'étape {seen[key]}"
+                yield Signal(run or turn, "repeated", same)
+            else:
+                seen[key] = (run or turn).number
+        if following and trouble and following.messages(c.OUTPUT) and not following.requests:
+            yield Signal(following, "error_ignored", "aucun nouvel appel d'outil depuis l'échec")
+
+
+def _match(request: Request, steps: list[Step]) -> Step | None:
+    for step in steps:
+        call_id = step.attributes.get(c.CALL_ID)
+        if (request.id and call_id == request.id) or (
+            not (request.id and call_id) and step.tool == request.name
+        ):
+            return step
+    return None
+
+
+def _changed(request: Request, run: Step) -> str:
+    """Les arguments demandes qui sont arrives differents. Un ajout ne compte pas."""
+    received = run.value(c.ARGS)
+    if not isinstance(request.args, dict) or not isinstance(received, dict):
+        return ""
+    return ", ".join(
+        f"{key} demandé {_short(value)}, reçu {_short(received.get(key, 'absent'))}"
+        for key, value in request.args.items()
+        if key not in received or _canonical(received[key]) != _canonical(value)
+    )
+
+
+def _result(run: Step) -> Any:
+    return [run.value(c.RESULT), run.error, run.message, run.attributes.get(c.REASON)]
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _short(value: Any, limit: int = 160) -> str:
+    text = " ".join((value if isinstance(value, str) else _canonical(value)).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"

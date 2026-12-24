@@ -1,0 +1,222 @@
+"""Chaque panne provoquee donne le bon signal a la bonne etape, et rien d'autre."""
+
+import asyncio
+
+import pytest
+
+import traceable_agent as ta
+from traceable_agent.diagnose import blind_spots, diagnose, outcome
+
+
+def demande(nom, args=None, id=None):
+    return {"id": id, "name": nom, "arguments": args or {}}
+
+
+def tour(*demandes, texte="", messages=(), arret=None):
+    with ta.model_call("faux", messages) as appel:
+        appel.output(texte, tool_calls=demandes, finish_reason=arret)
+
+
+def outil(nom, args=None, id=None, resultat="ok"):
+    with ta.tool_call(nom, args or {}, id) as appel:
+        appel.result(resultat)
+
+
+def test_execution_saine(dossier):
+    with ta.agent("sain", "additionne puis lis"):  # 1
+        tour(demande("lire", {"f": "a"}, "1"))  # 2
+        outil("lire", {"f": "a"}, "1", "1")
+        tour(demande("ecrire", {"f": "a", "v": 2}, "2"))
+        outil("ecrire", {"f": "a", "v": 2}, "2", None)
+        # relire apres avoir ecrit n'est pas une repetition : le resultat change
+        tour(demande("lire", {"f": "a"}, "3"))
+        outil("lire", {"f": "a"}, "3", "2")
+        ta.check("total positif", True)
+        tour(texte="C'est fait.", arret="stop")
+    assert dossier.signals() == []
+    assert blind_spots(dossier.trace()) == []
+    assert outcome(dossier.trace()) == "terminée"
+
+
+def test_refus_declare(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "/etc/passwd"}, "1"))
+        ta.not_run("lire", "hors périmètre", args={"f": "/etc/passwd"}, id="1")  # 3
+        tour(demande("lire", {"f": "a"}, "2"))
+        outil("lire", {"f": "a"}, "2")
+        tour(texte="fini")
+    assert dossier.signals() == [(3, "refused")]
+    assert "hors périmètre" in diagnose(dossier.trace())[0].detail
+
+
+def test_demande_oubliee_par_la_boucle(dossier):
+    """Une boucle qui n'execute que le premier de deux appels paralleles."""
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "a"}, "1"), demande("lire", {"f": "b"}, "2"))  # 2
+        outil("lire", {"f": "a"}, "1")
+        tour(demande("lire", {"f": "c"}, "3"))
+        outil("lire", {"f": "c"}, "3")
+        tour(texte="fini")
+    assert dossier.signals() == [(2, "requested_not_run")]
+
+
+def test_outil_invente(dossier):
+    vu = {"role": "tool", "tool_call_id": "1", "content": "outil inconnu"}
+    with ta.agent("a"):
+        tour(demande("inconnu", {}, "1"))  # 2
+        tour(texte="fini", messages=[vu])  # 3
+    assert dossier.signals() == [(2, "requested_not_run"), (3, "error_ignored")]
+    assert "outil inconnu" in diagnose(dossier.trace())[0].detail
+
+
+def test_reponse_structuree_ou_pause_au_dernier_tour(dossier):
+    """Pydantic AI rend sa reponse finale par un faux appel d'outil."""
+    with ta.agent("a"):
+        tour(demande("final_result", {"x": 1}, "1"))
+    assert dossier.signals() == []
+
+
+@pytest.mark.parametrize("ids", [("1", "2", "3"), (None, None, None), ("0", "0", "0")])
+def test_meme_appel_trois_fois(dossier, ids):
+    with ta.agent("a"):
+        for id in ids:  # outils aux etapes 3, 5, 7
+            tour(demande("lire", {"f": "a"}, id))
+            outil("lire", {"f": "a"}, id)
+        tour(texte="fini")
+    assert dossier.signals() == [(5, "repeated"), (7, "repeated")]
+
+
+def test_repetition_declaree_comptee_une_fois(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "a"}, "1"))
+        outil("lire", {"f": "a"}, "1")
+        tour(demande("lire", {"f": "a"}, "2"))
+        ta.not_run("lire", "déjà fait", kind="repeated", args={"f": "a"}, id="2")  # 5
+        tour(demande("lire", {"f": "b"}, "3"))
+        outil("lire", {"f": "b"}, "3")
+        tour(texte="fini")
+    assert dossier.signals() == [(5, "repeated")]
+
+
+def test_outil_qui_leve_puis_corrige(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "absent"}, "1"))
+        with pytest.raises(FileNotFoundError), ta.tool_call("lire", {"f": "absent"}, "1"):
+            raise FileNotFoundError("absent")  # 3
+        tour(demande("lire", {"f": "a"}, "2"))
+        outil("lire", {"f": "a"}, "2")
+        tour(texte="fini")
+    assert dossier.signals() == [(3, "tool_error")]
+
+
+def test_echec_ignore(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {}, "1"))
+        with pytest.raises(OSError), ta.tool_call("lire", {}, "1"):
+            raise OSError("disque")  # 3
+        tour(texte="Tout va bien.")  # 4
+    assert dossier.signals() == [(3, "tool_error"), (4, "error_ignored")]
+
+
+def test_erreur_qui_arrete_l_execution(dossier):
+    with pytest.raises(ValueError), ta.agent("a"):  # 1
+        tour(demande("lire", {}, "1"))
+        with ta.tool_call("lire", {}, "1"):  # 3
+            raise ValueError("panne")
+    assert dossier.signals() == [(1, "run_error"), (3, "tool_error")]
+    assert outcome(dossier.trace()) == "arrêtée sur ValueError"
+
+
+def test_erreur_du_modele_dans_un_noeud(dossier):
+    @ta.step
+    def generer():
+        with ta.model_call("faux"):
+            raise TimeoutError("30 s")
+
+    with pytest.raises(TimeoutError), ta.agent("a"):
+        generer()  # 2, modele 3
+    assert dossier.signals() == [(1, "run_error"), (3, "model_error")]
+
+
+def test_arguments_modifies(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "a"}, "1"))
+        outil("lire", {"f": "b"}, "1")  # 3
+        tour(texte="fini")
+    assert dossier.signals() == [(3, "args_changed")]
+
+
+def test_argument_ajoute_par_le_code(dossier):
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "a"}, "1"))
+        outil("lire", {"f": "a", "session": "x"}, "1")
+        tour(texte="fini")
+    assert dossier.signals() == []
+
+
+def test_reponse_coupee(dossier):
+    with ta.agent("a"):
+        tour(texte="et donc la rép", arret="length")  # 2
+    assert dossier.signals() == [(2, "truncated_answer")]
+
+
+def test_resultat_vide(dossier):
+    with ta.agent("a"):
+        tour(demande("chercher", {"q": "x"}, "1"))
+        outil("chercher", {"q": "x"}, "1", [])  # 3
+        tour(texte="fini")
+    assert dossier.signals() == [(3, "empty_result")]
+
+
+@pytest.mark.parametrize("kind", ["budget", "limit"])
+def test_budget_et_limite(dossier, kind):
+    with ta.agent("a"):
+        tour(demande("lire", {}, "1"))
+        ta.not_run("lire", "10 appels au plus", kind=kind, id="1")  # 3
+    assert dossier.signals() == [(3, kind)]
+
+
+def test_controle_faux_puis_non_verifiable(dossier):
+    with ta.agent("a"):
+        ta.check("taux plausible", False, "340 %")  # 2
+        ta.check("ordre de grandeur", None, "colonne introuvable")
+    assert dossier.signals() == [(2, "check_failed")]
+    (note,) = blind_spots(dossier.trace())[1:]
+    assert "ordre de grandeur" in note and "colonne introuvable" in note
+
+
+def test_reponse_fausse_mais_bien_formee(dossier):
+    """La limite, noir sur blanc : aucune regle ne voit une reponse fausse."""
+    with ta.agent("a", "combien font 2 + 2 ?"):
+        tour(demande("additionner", {"a": 2, "b": 2}, "1"))
+        outil("additionner", {"a": 2, "b": 2}, "1", 4)
+        tour(texte="Cela fait 5.", arret="stop")
+    assert dossier.signals() == []
+
+
+def test_execution_asynchrone_annulee(dossier):
+    async def essai():
+        async def agir():
+            with ta.agent("a"):  # 1
+                tour(demande("attendre", {}, "1"))
+                with ta.tool_call("attendre", {}, "1"):  # 3
+                    await asyncio.sleep(60)
+
+        tache = asyncio.create_task(agir())
+        await asyncio.sleep(0.05)
+        tache.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tache
+
+    asyncio.run(essai())
+    assert dossier.signals() == [(1, "run_error"), (3, "tool_error")]
+    assert outcome(dossier.trace()) == "arrêtée sur CancelledError"
+
+
+def test_sans_contenu_le_diagnostic_dit_ce_qu_il_ne_voit_pas(dossier):
+    ta.start(dossier.path, content="none")
+    with ta.agent("a"):
+        tour(demande("lire", {"f": "/etc/passwd"}, "1"))
+        tour(texte="fini")
+    assert dossier.signals() == []
+    assert "Contenu non enregistré" in blind_spots(dossier.trace())[0]
