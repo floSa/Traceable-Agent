@@ -31,7 +31,7 @@ async def agent(question: str) -> str:
                 "function": {
                     "name": o.name,
                     "description": o.description,
-                    "parameters": o.inputSchema,
+                    "parameters": o.input_schema,
                 },
             }
             for o in await serveur.list_tools()
