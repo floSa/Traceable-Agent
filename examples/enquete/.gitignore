@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env
+__pycache__/
+.pytest_cache/
+.venv/
+investigations/*/
+!investigations/README.md
+# Le jeu d'epreuve est versionne au format Parquet (~6 Mo) : le banc doit etre
+# reproductible sur une autre machine sans acces a un second depot.
+# Ce qui est GENERE ne l'est pas.
+data/maxizoo.duckdb
+data/maxizoo_dictionnaire.md
+data/export/tables/*.csv
