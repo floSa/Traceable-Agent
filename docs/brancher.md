@@ -366,7 +366,7 @@ print(repondre("Que contient budget.txt ?"))
 
 Trois points à ne pas manquer :
 
-- **`tool_calls` attend des dictionnaires.** Avec les objets du kit `openai`, `appel.output` lève `AttributeError` et arrête votre agent. D'où le `model_dump(exclude_none=True)`.
+- **`tool_calls` accepte les objets du kit `openai` ou des dictionnaires** avec `id`, `name` et `arguments`.
 - **Passez l'`id` de la demande**, au modèle comme à l'outil. C'est lui qui relie les deux quand plusieurs outils partent en même temps.
 - **Une exception dans un bloc `with` est notée, puis relancée telle quelle.** Votre gestion d'erreurs ne change pas. Placez donc le `try` autour du bloc, pas dedans.
 
@@ -531,7 +531,7 @@ Les pièges 1, 2, 7 et 8 viennent de deux branchements réels : un projet LangGr
 
 | N° | Problème | Cause | Solution |
 |---|---|---|---|
-| 1 | Aucun appel répété ou oublié n'est signalé, alors qu'il y en a | Le modèle demande l'outil **dans du texte** (du JSON ou du code dans sa réponse). La trace n'y voit qu'une phrase | Votre code sait lire ce texte : redonnez la demande à la trace, avec `appel.output(texte, tool_calls=[{"id": None, "name": "lire", "arguments": args}])` |
+| 1 | Aucun appel répété ou oublié n'est signalé, alors qu'il y en a ; `diagnose` affiche « aucun demandé par le modèle » | Le modèle demande l'outil **dans du texte** (du JSON ou du code dans sa réponse). La trace n'y voit qu'une phrase | Votre code sait lire ce texte : redonnez la demande à la trace, avec `appel.output(texte, tool_calls=[{"id": None, "name": "lire", "arguments": args}])` |
 | 2 | Un outil échoue, et la trace dit qu'il a réussi | L'erreur est rendue **comme un texte** (« ERREUR SQL : … ») pour que le modèle la lise | `outil.error("…")` dans une boucle maison ; `ta.check("requête SQL", False, "…")` dans un outil LangGraph ou Pydantic AI |
 | 3 | Une recherche ne trouve rien, sans signal | « aucune correspondance » est un texte, pas une liste vide | `ta.check("la recherche trouve", False)` |
 | 4 | Un fichier par appel au lieu d'un par exécution | Rien n'entoure les appels | `with ta.agent(...)` autour de l'exécution |

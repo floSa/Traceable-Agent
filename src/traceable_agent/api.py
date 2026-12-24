@@ -83,12 +83,12 @@ class ModelCall:
     def output(
         self,
         text: str | None = "",
-        tool_calls: Iterable[Mapping[str, Any]] = (),
+        tool_calls: Iterable[Any] | None = (),
         input_tokens: int | None = None,
         output_tokens: int | None = None,
         finish_reason: str | None = None,
     ) -> None:
-        """La reponse du modele. `tool_calls` : des dicts id, name, arguments."""
+        """La reponse du modele. `tool_calls` : dicts id, name, arguments, ou objets `openai`."""
         message: dict[str, Any] = {"role": "assistant", "content": text, "tool_calls": tool_calls}
         found = {
             c.OUTPUT: to_json([_standard(message)]),
@@ -197,8 +197,15 @@ def _tool(operation: str | None, name: str, args: Any, id: str | None) -> dict[s
     }
 
 
+def _plain(value: Any) -> Any:
+    """Les objets du kit `openai` (Pydantic) deviennent des dicts."""
+    dump = getattr(value, "model_dump", None)
+    return dump(exclude_none=True) if callable(dump) else value
+
+
 def _standard(message: Any) -> Any:
     """Un message OpenAI vers la forme `parts` d'OpenTelemetry."""
+    message = _plain(message)
     if not isinstance(message, Mapping) or "parts" in message:
         return message
     content = message.get("content")
@@ -210,7 +217,11 @@ def _standard(message: Any) -> Any:
         text = content if isinstance(content, str) else to_json(content)
         parts.append({"type": "text", "content": text})
     for call in message.get("tool_calls") or ():
-        inner = call.get("function", call)
+        call = _plain(call)
+        if not isinstance(call, Mapping):  # forme inconnue : la garder, sans arreter l'agent
+            parts.append({"type": "text", "content": str(call)})
+            continue
+        inner = call.get("function") or call
         parts.append(
             {
                 "type": "tool_call",
