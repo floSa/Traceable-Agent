@@ -1,0 +1,54 @@
+[project]
+# « traceable-agent » est pris sur PyPI par un produit sans rapport : seul le
+# nom du paquet change, l'import reste `traceable_agent`.
+name = "agent-tracable"
+version = "0.1.0"
+description = "Rendre un agent tracable : un fichier OpenTelemetry par execution, un diagnostic sans modele"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "opentelemetry-sdk>=1.46,<2",
+    # encodeur officiel, encore en beta : borne et couvert par les tests
+    "opentelemetry-exporter-otlp-json-common>=0.67b0,<1",
+]
+
+[project.optional-dependencies]
+langgraph = ["opentelemetry-instrumentation-genai-langchain>=1.4b0,<2"]
+
+[project.scripts]
+traceable = "traceable_agent.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "agent-tracable[langgraph]",
+    "deepagents>=0.7",
+    "fastmcp>=4",
+    "httpx>=0.28,<1",
+    "langchain>=1.7",
+    "langchain-openai>=1.7",
+    "langgraph>=1.3",
+    "pydantic-ai-slim>=2.84",
+]
+
+[tool.uv.sources]
+agent-tracable = { workspace = true }
+
+[tool.uv.workspace]
+members = []
+exclude = ["examples/enquete"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/traceable_agent"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
