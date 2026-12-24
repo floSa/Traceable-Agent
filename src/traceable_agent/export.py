@@ -7,10 +7,12 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote
 
+from traceable_agent import conventions as c
 from traceable_agent.journal import without_content
-from traceable_agent.reader import siblings
+from traceable_agent.reader import decode, siblings
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -62,12 +64,28 @@ def _read(path: Path, with_content: bool) -> tuple[list[dict], int]:
             spans = [s for r in found for scope in r["scopeSpans"] for s in scope["spans"]]
         except (ValueError, KeyError, TypeError):
             continue  # ligne coupee, ou etape jamais finie
-        if not with_content:
-            for span in spans:
+        for span in spans:
+            if not with_content:
                 without_content(span)
+            _for_platforms(span)
         resources += found
         count += len(spans)
     return resources, count
+
+
+def _for_platforms(span: dict[str, Any]) -> None:
+    """Deux ecarts constates dans Langfuse 4.83 : la page y etait illisible, ou trompeuse."""
+    attributes = span.get("attributes", [])
+    decided = any(a["key"] == c.DECISION for a in attributes)
+    for a in attributes:
+        # des messages structures s'affichent bruts ; en JSON, ils se lisent
+        if a.get("value", {}).keys() & {"arrayValue", "kvlistValue"}:
+            value = decode(a["value"])
+            if not isinstance(value, list) or any(isinstance(v, (dict, list)) for v in value):
+                a["value"] = {"stringValue": json.dumps(value, ensure_ascii=False)}
+        # un appel refuse portant `gen_ai.tool.*` passe pour un outil execute
+        if decided and a["key"].startswith("gen_ai.tool."):
+            a["key"] = a["key"].replace("gen_ai.", "traceable.", 1)
 
 
 def _rejected(answer: bytes) -> int:

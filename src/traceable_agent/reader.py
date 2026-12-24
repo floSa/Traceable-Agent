@@ -134,21 +134,21 @@ def parsed(value: Any) -> Any:
     return value
 
 
-def _decode(value: dict[str, Any] | None) -> Any:
+def decode(value: dict[str, Any] | None) -> Any:
     if not value:
         return None
     kind, inner = next(iter(value.items()))
     if kind == "intValue":
         return int(inner)
     if kind == "arrayValue":
-        return [_decode(v) for v in inner.get("values", [])]
+        return [decode(v) for v in inner.get("values", [])]
     if kind == "kvlistValue":
         return _pairs(inner.get("values", []))
     return inner
 
 
 def _pairs(attributes: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    return {a["key"]: _decode(a.get("value")) for a in attributes}
+    return {a["key"]: decode(a.get("value")) for a in attributes}
 
 
 def siblings(paths: Iterable[str | Path]) -> list[Path]:

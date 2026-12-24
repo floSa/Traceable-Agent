@@ -110,6 +110,25 @@ def test_export_sans_contenu_par_defaut(fichier, collecteur, monkeypatch, capsys
     assert len(json.loads(corps)["resourceSpans"]) == 3
 
 
+def test_export_lisible_par_une_plateforme(dossier, collecteur):
+    """Constate dans Langfuse : messages structures illisibles, refus pris pour un succes."""
+    url, recu, _ = collecteur
+    with ta.agent("a"):
+        with ta.model_call("faux") as appel:
+            message = {"role": "assistant", "parts": [{"type": "text", "content": "é"}]}
+            appel._span.set_attribute("gen_ai.output.messages", [message])  # comme LangChain
+            appel._span.set_attribute("gen_ai.response.finish_reasons", ["stop"])
+        ta.not_run("lire", "interdit", args={"f": "a"}, id="1")
+    assert main(["export", str(dossier.files()[0]), "--to", url, "--with-content"]) == 0
+    modele, refus, _ = (
+        {a["key"]: a["value"] for a in r["scopeSpans"][0]["spans"][0]["attributes"]}
+        for r in json.loads(recu[0][2])["resourceSpans"]
+    )
+    assert json.loads(modele["gen_ai.output.messages"]["stringValue"]) == [message]
+    assert "arrayValue" in modele["gen_ai.response.finish_reasons"]
+    assert "gen_ai.tool.name" not in refus and refus["traceable.tool.name"]["stringValue"] == "lire"
+
+
 def test_export_avec_contenu(fichier, collecteur):
     url, recu, _ = collecteur
     assert main(["export", fichier, "--to", url + "/v1/traces", "--with-content"]) == 0
