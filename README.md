@@ -1,110 +1,114 @@
 # Traceable-Agent
 
-Rendre un agent traçable : chaque exécution écrit un fichier, et une commande dit où regarder quand quelque chose s'est mal passé. Sans serveur, sans compte, sans modèle.
+**Une petite brique Python à brancher sur un agent existant : elle écrit un fichier par exécution, avec chaque appel de modèle et d'outil. Une commande dit ensuite où regarder quand quelque chose s'est mal passé, sans serveur, sans compte et sans modèle.**
 
-```
-$ uv run traceable diagnose traces/2026-12-24/453a…_react-langgraph-2546050.jsonl
-Trace 453a… : terminée, 4 signal(aux)
-  étape 5    appel répété : lire, mêmes arguments et même résultat qu'à l'étape 3  <- premier signal
-  étape 6    demandé, pas exécuté : lire({"chemin": "acces.txt"}) → REFUSÉ : document interdit
-  étape 8    outil en erreur : lire : FileNotFoundError (vacances.txt)
-  étape 9    demandé, pas exécuté : chercher_sur_le_web({"requete": "vacances"}) → Error: …
-```
+![Python](https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB?logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white)
+![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-%E2%89%A51.46-425CC7?logo=opentelemetry&logoColor=white)
 
-Un signal dit où regarder, pas pourquoi. **Aucun signal ne veut pas dire que la réponse est juste** : une réponse fausse mais bien formée ne se voit pas ici.
+![Page HTML d'une exécution : quatre signaux en tête, puis les étapes de l'agent](docs/images/page-langgraph.png)
+
+*L'exemple LangGraph de ce dépôt. Un faux modèle y joue quatre pannes voulues.*
+
+## Documentation
+
+| Document | Vous y trouvez |
+|---|---|
+| [Brancher la brique](docs/brancher.md) | Le pas à pas par type d'agent, les pièges, la liste des fonctions |
+| [Comprendre un diagnostic](docs/diagnostic.md) | Chaque signal, un exemple, quoi regarder ensuite |
+| [Format et architecture](docs/ARCHITECTURE.md) | Les fichiers, le schéma, l'export, le coût, les licences |
+| [Choix et état de l'art](docs/CADRAGE.md) | Les raisons, et quand préférer Langfuse ou TraceSage |
+| [Données sensibles, limites, non testé](docs/limites.md) | À lire avant de tracer de vraies données |
 
 ## Installer
 
+Il faut Python 3.12 ou plus, et [uv](https://docs.astral.sh/uv/). Dans votre projet :
+
 ```bash
-uv add "agent-tracable @ /chemin/vers/Traceable-Agent"
-uv add "agent-tracable[langgraph] @ /chemin/vers/Traceable-Agent"   # avec LangChain, LangGraph, Deep Agents
+uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent"
+echo "traces/" >> .gitignore
 ```
 
-Le paquet s'appelle `agent-tracable`, car `traceable-agent` est pris sur PyPI par un autre produit. L'import reste `traceable_agent`. Python 3.12 ou plus.
+Le paquet s'appelle `agent-tracable`, car `traceable-agent` est pris sur PyPI par un autre produit. L'import reste `traceable_agent`.
 
-## Brancher
+Tant que cette version n'est pas dans la branche principale, ajoutez `@brique-tracabilite` à la fin de l'adresse.
 
-| Votre agent | À ajouter | Exemple |
-|---|---|---|
-| LangGraph, LangChain, Deep Agents | `ta.start(instrument=["langgraph"])` | [react_langgraph.py](examples/react_langgraph.py), [deep_agent.py](examples/deep_agent.py) |
-| Pydantic AI | `ta.start(instrument=["pydantic-ai"])` | |
-| Boucle écrite à la main | `ta.agent`, `ta.model_call`, `ta.tool_call`, `ta.not_run` | [boucle_maison.py](examples/boucle_maison.py) |
-| Serveur MCP (FastMCP 3.4 ou plus) | `ta.start()` des deux côtés, `ta.tool_call` côté client | [mcp_client.py](examples/mcp_client.py), [mcp_serveur.py](examples/mcp_serveur.py) |
+## Brancher en cinq minutes
+
+**1. Essayer sans modèle ni clé.** Créez `essai.py` :
 
 ```python
 import traceable_agent as ta
 
-ta.start("traces", service="mon-agent")
+ta.start("traces", service="essai")
 
-with ta.agent("mon-agent", task=question) as execution:
-    with ta.model_call("chat", messages) as appel:
-        reponse = ...
-        appel.output(reponse.texte, tool_calls=reponse.outils)
-    with ta.tool_call("lire", args, id) as outil:
-        texte = outil.result(lire(**args))          # ou outil.error("...") s'il échoue sans lever
-    ta.not_run("lire", "hors périmètre", args=args, id=id)   # refusé par votre code
-    ta.check("taux plausible", False, "340 %")               # contrôle de votre code
-    execution.output(reponse_finale)                         # ce que l'utilisateur a reçu
+with ta.agent("lecteur", task="Que contient vacances.txt ?") as execution:
+    args = {"chemin": "vacances.txt"}
+    with ta.model_call("faux-modele", [{"role": "user", "content": "…"}]) as appel:
+        appel.output("", tool_calls=[{"id": "1", "name": "lire", "arguments": args}])
+    with ta.tool_call("lire", args, id="1") as outil:
+        outil.error("vacances.txt n'existe pas")
+    execution.output("Je n'ai pas trouvé ce document.")
 ```
 
-Trois habitudes qui changent tout, apprises en branchant de vrais projets :
+```bash
+uv run python essai.py
+uv run traceable diagnose "$(ls -t traces/*/*.jsonl | head -1)"
+```
 
-- **une erreur rendue comme un texte** (« ERREUR SQL : … ») a l'air d'un succès : la déclarer avec `outil.error(...)` ou `ta.check(...)` ;
-- **un résultat vide rendu comme un texte** (« aucune correspondance ») aussi : `ta.check("trouve quelque chose", False)` ;
-- **garder la réponse finale** : votre code a pu remplacer celle du modèle.
+```text
+Trace 0c502bfa8b9ae117e9097304f522b6f3 : terminée, 1 signal(aux)
+  étape 3    outil en erreur : lire : ToolError (vacances.txt n'existe pas)
+```
 
-`@ta.step` suit une fonction quelconque. Il en faut un sur les nœuds LangGraph dessinés à la main : l'instrumentation ne voit que les modèles et les outils.
+**2. Brancher votre agent.** Appelez `ta.start` une fois, au démarrage :
 
-Un fil d'exécution (`ThreadPoolExecutor`) ne reçoit pas le contexte tout seul : `fils.submit(contextvars.copy_context().run, travail)`.
+| Votre agent | À ajouter |
+|---|---|
+| LangChain, LangGraph, Deep Agents | `ta.start("traces", instrument=["langgraph"])`, avec l'option `agent-tracable[langgraph]` |
+| Pydantic AI | `ta.start("traces", instrument=["pydantic-ai"])` |
+| Boucle écrite à la main | les blocs `with` de l'essai ci-dessus, autour de vos vrais appels |
+| Serveur MCP | `ta.start("traces")` des deux côtés |
 
-## Lire
+Le [guide](docs/brancher.md) donne un programme complet pour chaque cas.
+
+## Lire une trace
 
 ```bash
 uv run traceable show <fichier>        # l'arbre des étapes
-uv run traceable diagnose <fichier>    # les signaux ; code de sortie 1 s'il y en a
-uv run traceable html <fichier>        # une page à ouvrir dans le navigateur
-uv run traceable purge traces --older-than 30d
+uv run traceable diagnose <fichier>    # les étapes à regarder
+uv run traceable html <fichier>        # la page de l'image ci-dessus
 ```
 
-Un fichier `.open.jsonl` qui reste signale une exécution interrompue, ou encore en cours.
+Un signal dit **où** regarder, pas pourquoi. [Comprendre un diagnostic](docs/diagnostic.md) explique chacun.
 
-## Ce qui est enregistré
+## Ce que la brique ne voit pas
 
-Les messages, arguments et résultats sont gardés **en clair**, dans des fichiers lisibles par vous seul. Les clés et mots de passe de forme courante sont masqués avant l'écriture ; ce filtre n'est pas une garantie, et il ne connaît pas les données personnelles. Pour les ajouter : `ta.start(mask=ma_fonction)`. Pour ne garder aucun contenu : `ta.start(content="none")`, mais le diagnostic ne voit alors plus les appels refusés ou répétés, sauf ceux que votre code déclare.
+- **Une réponse fausse mais bien écrite.** Mauvais outil choisi, calcul de tête, outil bogué : aucun signal. Il faut ajouter un [contrôle métier](docs/brancher.md#9-ajouter-des-contrôles-métier).
+- **Une erreur que votre code rend comme un texte ordinaire.** Déclarez-la avec `outil.error(...)` ou `ta.check(...)`.
+- **Les données personnelles.** Les traces sont en clair ; seuls les clés et mots de passe courants sont masqués.
 
-`traces/` doit être dans le `.gitignore` de votre projet. Pour que ses tests n'écrivent pas de traces : `OTEL_SDK_DISABLED=true`.
+La liste complète est dans [les limites](docs/limites.md#2-limites).
 
-## Envoyer vers Langfuse ou un collecteur
+## Exemples
 
-Sans contenu par défaut ; `--with-content` pour tout envoyer. Essayé sur Langfuse 4.83 : arbre, tokens et erreurs s'affichent, les refus et contrôles échoués portent l'étiquette « Warning ». Une répétition ou un appel oublié n'y apparaît pas : ces signaux viennent de `traceable diagnose`.
-
-```bash
-uv run traceable export <fichier> --to http://localhost:4318
-export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic $(printf '%s' "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | base64 -w0)"
-uv run traceable export <fichier> --to http://localhost:3000/api/public/otel
-```
-
-## Essayer les exemples
-
-Un faux modèle rejoue des réponses écrites d'avance, pannes comprises : ni clé, ni réseau.
+Dans une copie de ce dépôt, avec un faux modèle : ni clé, ni réseau.
 
 ```bash
 uv sync
 uv run python examples/react_langgraph.py
-LLM_BASE_URL=http://127.0.0.1:8080/v1 LLM_MODEL=chat uv run python examples/react_langgraph.py   # vrai modèle
-uv run pytest
 ```
 
-[`examples/enquete/`](examples/enquete/README.md) est un cas réel : le moteur d'enquête qui occupait la racine de ce dépôt.
+| Exemple | Ce qu'il montre |
+|---|---|
+| [react_langgraph.py](examples/react_langgraph.py) | Un agent LangGraph avec un garde-fou |
+| [deep_agent.py](examples/deep_agent.py) | Un agent et son sous-agent |
+| [boucle_maison.py](examples/boucle_maison.py) | Une boucle sans cadre d'agent |
+| [mcp_client.py](examples/mcp_client.py) | Des outils sur un serveur MCP |
+| [enquete/](examples/enquete/README.md) | Un cas complet : le moteur d'enquête qui occupait la racine de ce dépôt, avec sa propre documentation |
 
-## Passer sur cette branche avec un dossier déjà utilisé
+Pour utiliser un vrai modèle compatible OpenAI : `LLM_BASE_URL`, `LLM_MODEL` et `LLM_API_KEY`.
 
-`git` ne déplace pas les fichiers qu'il ignore. Après le changement de branche, à la racine du dépôt :
+## Licence
 
-```bash
-mv .env examples/enquete/.env
-mv investigations/*/ examples/enquete/investigations/
-mv data/maxizoo.duckdb data/maxizoo_dictionnaire.md examples/enquete/data/
-```
-
-Les commandes `inv` se lancent ensuite depuis `examples/enquete/`.
+MIT, Copyright (c) 2026 floSa ([LICENSE](LICENSE)). Licences des composants : [ARCHITECTURE.md](docs/ARCHITECTURE.md#9-licences-et-composants).
