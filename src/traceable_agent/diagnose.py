@@ -91,8 +91,9 @@ def _one_step(step: Step) -> Iterator[Signal]:
         # une erreur qui remonte est signalee la ou elle nait, puis au sommet
         born_here = not any(child.error == step.error for child in step.children)
         detail = f"{step.tool or step.name} : {step.error}"
-        if step.message:
-            detail += f" ({_short(step.message)})"
+        # LangChain range l'erreur d'un outil dans son resultat, sans message
+        if said := step.message or step.attributes.get(c.RESULT):
+            detail += f" ({_short(said)})"
         if step.kind == "agent":
             # un agent qui en enveloppe directement un autre : un seul signal, au sommet
             above = step.parent

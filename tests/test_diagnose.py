@@ -138,6 +138,14 @@ def test_outil_qui_rend_une_erreur_sans_lever(dossier):
     assert "table inconnue" in signal.detail
 
 
+def test_erreur_rangee_dans_le_resultat(dossier):
+    """Comme LangChain : pas de message, le texte de l'erreur est dans le resultat."""
+    with ta.agent("a"), ta.tool_call("read_file") as appel:
+        appel.result("fichier introuvable")
+        appel.error("", "_OTHER")
+    assert "fichier introuvable" in diagnose(dossier.trace())[0].detail
+
+
 def test_abstention_honnete_apres_un_refus(dossier):
     """Mesure sur un vrai modele : repondre « je n'ai pas le droit » n'est pas une faute de plus."""
     with ta.agent("a"):
