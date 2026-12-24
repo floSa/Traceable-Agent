@@ -38,7 +38,8 @@ SECRETS = re.compile(
     r"\b(?:Bearer|Basic)\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{6,}"
     r"|\bsk-[\w-]{8,}"
     r"|\bgh[pousr]_\w{20,}"
-    r"|\bAKIA[0-9A-Z]{16}\b",
+    r"|\bAKIA[0-9A-Z]{16}\b"
+    r"|(?<=://)[^\s:/@]*:[^\s/@]+(?=@)",  # adresse avec mot de passe
     re.IGNORECASE,
 )
 # Pas de `\w*` devant le nom : sur un long texte, la recherche deviendrait quadratique.
@@ -54,7 +55,7 @@ SECRET_PAIR = re.compile(
 
 # Chercher un mot coute dix fois moins qu'une expression : elles ne servent que
 # si l'un de leurs debuts possibles est dans le texte.
-TOKEN_HINTS = ("bearer", "basic", "sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "akia")
+TOKEN_HINTS = ("bearer", "basic", "sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "akia", "://")
 PAIR_HINTS = (
     "apikey", "api_key", "api-key", "password", "passwd", "secret", "authorization",
     "accesstoken", "access_token", "access-token",
@@ -66,8 +67,30 @@ def mask_secrets(text: str) -> str:
     if any(hint in lower for hint in TOKEN_HINTS):
         text = SECRETS.sub(MASKED, text)
     if any(hint in lower for hint in PAIR_HINTS):
+        # Dans un JSON, la valeur part en entier, quelle que soit sa forme.
+        parsed = _parse(text)
+        if parsed is not None:
+            return json.dumps(_mask_keys(parsed), ensure_ascii=False)
         text = SECRET_PAIR.sub(rf"\1{MASKED}", text)
     return text
+
+
+def _mask_keys(value: Any) -> Any:
+    if isinstance(value, str):
+        return mask_secrets(value)
+    if isinstance(value, list):
+        return [_mask_keys(v) for v in value]
+    if isinstance(value, dict):
+        return {k: MASKED if SECRET_KEY.search(k) else _mask_keys(v) for k, v in value.items()}
+    return value
+
+
+def _parse(text: str) -> Any:
+    """Un objet ou une liste JSON, sinon None."""
+    try:
+        return json.loads(text) if text[:1] in ("[", "{") else None
+    except ValueError:
+        return None
 
 
 def to_json(value: Any) -> str:
@@ -221,10 +244,7 @@ class Journal(SpanProcessor):
         if len(text) <= MAX_TEXT:
             return text
         # Un JSON long est coupe texte par texte : coupe net, il ne se relirait plus.
-        try:
-            parsed = json.loads(text) if text[:1] in "[{" else None
-        except ValueError:
-            parsed = None
+        parsed = _parse(text)
         return _cut(text) if parsed is None else json.dumps(_cut_leaves(parsed), ensure_ascii=False)
 
 

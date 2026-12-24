@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import zip_longest
 from typing import Any
 
 from traceable_agent import conventions as c
@@ -123,14 +122,14 @@ def _one_step(step: Step) -> Iterator[Signal]:
 def _one_agent(steps: list[Step]) -> Iterator[Signal]:
     """Rapproche ce que le modele a demande de ce qui a ete execute."""
     turns = [s for s in steps if s.kind == "model"]
+    runs = [s for s in steps if s.kind in ("tool", "decision")]
     seen: dict[str, int] = {}
-    for turn, following in zip_longest(turns, turns[1:]):
+    for turn in turns:
+        following = _following(turn, turns)
         done = [
             s
-            for s in steps
-            if s.kind in ("tool", "decision")
-            and s.start >= turn.start
-            and (following is None or s.start < following.start)
+            for s in runs
+            if s.start >= turn.start and (following is None or s.start < following.start)
         ]
         replies = following.replies if following else {}
         trouble = any(s.failed or s.kind == "decision" for s in done)
@@ -157,6 +156,17 @@ def _one_agent(steps: list[Step]) -> Iterator[Signal]:
                 seen[key] = (run or turn).number
         if following and trouble and following.messages(c.OUTPUT) and not following.requests:
             yield Signal(following, "error_ignored", "aucun nouvel appel d'outil depuis l'échec")
+
+
+def _following(turn: Step, turns: list[Step]) -> Step | None:
+    """Le tour qui suit : celui qui recoit les resultats demandes, sinon le prochain.
+
+    Des branches paralleles s'entrelacent : le prochain dans le temps peut etre
+    celui d'une autre branche.
+    """
+    later = [t for t in turns if turn.end is not None and t.start >= turn.end]
+    ids = {r.id for r in turn.requests if r.id}
+    return next((t for t in later if ids & t.replies.keys()), later[0] if later else None)
 
 
 def _match(request: Request, steps: list[Step]) -> Step | None:

@@ -74,6 +74,7 @@ def test_resultat_tres_long(dossier):
         'api_key="valeursecrete"',
         "MOTDEPASSE_PASSWORD=valeursecrete",
         '{"password": "valeursecrete"}',
+        "postgresql://flo:valeursecrete@hote/base",
     ],
 )
 def test_secret_masque_partout(dossier, secret):
@@ -95,6 +96,19 @@ def test_secret_masque_par_le_nom_de_l_argument(dossier):
         pass
     args = dossier.trace().steps[0].value("gen_ai.tool.call.arguments")
     assert args == {"user": "flo", "access_token": "[masqué]", "input_tokens": 12}
+
+
+def test_secret_masque_en_entier_sans_casser_le_json(dossier):
+    args = {"password": "phrase avec \"espaces\"", "secrets": ["un", "deux"], "f": "a"}
+    with ta.tool_call("t", args):
+        pass
+    with ta.model_call("faux") as appel:  # arguments en JSON dans du JSON, comme OpenAI
+        appel.output("", tool_calls=[{"id": "1", "name": "t", "arguments": json.dumps(args)}])
+    attendu = {"password": "[masqué]", "secrets": "[masqué]", "f": "a"}
+    traces = load(dossier.files())
+    outil, modele = (s for t in sorted(traces, key=lambda t: t.steps[0].start) for s in t.steps)
+    assert outil.value("gen_ai.tool.call.arguments") == attendu
+    assert modele.requests[0].args == attendu
 
 
 def test_texte_ordinaire_intact(dossier):

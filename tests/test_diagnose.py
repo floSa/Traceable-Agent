@@ -60,6 +60,27 @@ def test_demande_oubliee_par_la_boucle(dossier):
     assert dossier.signals() == [(2, "requested_not_run")]
 
 
+def test_deux_branches_en_parallele(dossier):
+    """Deux boucles saines qui s'entrelacent sous le meme agent."""
+
+    async def branche(nom, pause):
+        with ta.model_call("faux") as appel:
+            await asyncio.sleep(pause)
+            appel.output("", tool_calls=[demande("lire", {"f": nom}, nom)])
+        await asyncio.sleep(pause)
+        with ta.tool_call("lire", {"f": nom}, nom) as appel:
+            await asyncio.sleep(pause)
+            appel.result(nom)
+        tour(texte="fini", messages=[{"role": "tool", "tool_call_id": nom, "content": nom}])
+
+    async def toutes():
+        with ta.agent("a"):
+            await asyncio.gather(branche("a", 0.01), branche("b", 0.025), branche("c", 0.04))
+
+    asyncio.run(toutes())
+    assert dossier.signals() == []
+
+
 def test_outil_invente(dossier):
     vu = {"role": "tool", "tool_call_id": "1", "content": "outil inconnu"}
     with ta.agent("a"):

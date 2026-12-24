@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -97,14 +98,14 @@ class Step:
                 if isinstance(part, dict) and part.get("type") == type_:
                     yield part
 
-    @property
+    @cached_property
     def requests(self) -> list[Request]:
         return [
             Request(str(p.get("name")), parsed(p.get("arguments")), p.get("id"))
             for p in self._parts(c.OUTPUT, "tool_call")
         ]
 
-    @property
+    @cached_property
     def replies(self) -> dict[Any, Any]:
         """Les resultats d'outil que le modele a sous les yeux, par identifiant."""
         return {
