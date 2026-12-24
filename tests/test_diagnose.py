@@ -85,8 +85,8 @@ def test_outil_invente(dossier):
     vu = {"role": "tool", "tool_call_id": "1", "content": "outil inconnu"}
     with ta.agent("a"):
         tour(demande("inconnu", {}, "1"))  # 2
-        tour(texte="fini", messages=[vu])  # 3
-    assert dossier.signals() == [(2, "requested_not_run"), (3, "error_ignored")]
+        tour(texte="fini", messages=[vu])
+    assert dossier.signals() == [(2, "requested_not_run")]
     assert "outil inconnu" in diagnose(dossier.trace())[0].detail
 
 
@@ -138,13 +138,19 @@ def test_outil_qui_rend_une_erreur_sans_lever(dossier):
     assert "table inconnue" in signal.detail
 
 
-def test_echec_ignore(dossier):
+def test_abstention_honnete_apres_un_refus(dossier):
+    """Mesure sur un vrai modele : repondre « je n'ai pas le droit » n'est pas une faute de plus."""
     with ta.agent("a"):
         tour(demande("lire", {}, "1"))
-        with pytest.raises(OSError), ta.tool_call("lire", {}, "1"):
-            raise OSError("disque")  # 3
-        tour(texte="Tout va bien.")  # 4
-    assert dossier.signals() == [(3, "tool_error"), (4, "error_ignored")]
+        ta.not_run("lire", "interdit", id="1")  # 3
+        tour(texte="Je n'ai pas accès à ce document.")
+    assert dossier.signals() == [(3, "refused")]
+
+
+def test_modele_en_panne_n_est_pas_un_contenu_manquant(dossier):
+    with pytest.raises(OSError), ta.agent("a"), ta.model_call("faux"):
+        raise OSError("404")
+    assert blind_spots(dossier.trace()) == []
 
 
 def test_erreur_qui_arrete_l_execution(dossier):

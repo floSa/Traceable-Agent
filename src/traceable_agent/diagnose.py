@@ -28,7 +28,6 @@ LABELS = {
     "truncated_answer": "réponse coupée",
     "never_finished": "commencé, jamais fini",
     "check_failed": "contrôle échoué",
-    "error_ignored": "réponse finale juste après un échec",
     "empty_result": "résultat vide",
 }
 
@@ -61,7 +60,7 @@ def blind_spots(trace: Trace) -> list[str]:
     notes = []
     if not calls:
         notes.append("Aucun appel de modèle enregistré : appels refusés ou répétés invisibles.")
-    elif not any(s.messages(c.OUTPUT) for s in calls):
+    elif any(s.end and not s.failed for s in calls) and not any(s.messages(c.OUTPUT) for s in calls):
         notes.append("Contenu non enregistré : appels refusés, répétés ou modifiés invisibles.")
     for step in trace.steps:
         if step.kind == "check" and step.attributes.get(c.CHECK_LABEL) == "not_applicable":
@@ -86,7 +85,7 @@ def outcome(trace: Trace) -> str:
 def _one_step(step: Step) -> Iterator[Signal]:
     if step.end is None:
         if all(child.end is not None for child in step.children):
-            yield Signal(step, "never_finished", step.name)
+            yield Signal(step, "never_finished", step.title)
         return
     if step.failed:
         # une erreur qui remonte est signalee la ou elle nait, puis au sommet
@@ -132,14 +131,12 @@ def _one_agent(steps: list[Step]) -> Iterator[Signal]:
             if s.start >= turn.start and (following is None or s.start < following.start)
         ]
         replies = following.replies if following else {}
-        trouble = any(s.failed or s.kind == "decision" for s in done)
         waiting = list(done)
         for request in turn.requests:
             run = _match(request, waiting)
             if run:
                 waiting.remove(run)
             elif following:  # sans tour suivant : pause, ou reponse structuree
-                trouble = True
                 reply = replies.get(request.id)
                 detail = f"{request.name}({_short(request.args)})"
                 yield Signal(turn, "requested_not_run", detail + (f" → {_short(reply)}" if reply else ""))
@@ -154,8 +151,6 @@ def _one_agent(steps: list[Step]) -> Iterator[Signal]:
                 yield Signal(run or turn, "repeated", same)
             else:
                 seen[key] = (run or turn).number
-        if following and trouble and following.messages(c.OUTPUT) and not following.requests:
-            yield Signal(following, "error_ignored", "aucun nouvel appel d'outil depuis l'échec")
 
 
 def _following(turn: Step, turns: list[Step]) -> Step | None:

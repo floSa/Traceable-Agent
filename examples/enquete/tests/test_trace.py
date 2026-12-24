@@ -33,6 +33,5 @@ def test_refus_repetition_et_reponse_rejetee(store, corpus, tmp_path):
         ("check_failed", "contrôle reponse conforme a AgentStep"),
         ("repeated", "outil read, non exécuté"),
         ("refused", "outil invente, non exécuté"),
-        ("error_ignored", "modèle FakeProvider"),
     ]
     assert [s.tool for s in trace.steps if s.kind == "tool"] == ["read"]
