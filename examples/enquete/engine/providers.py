@@ -127,6 +127,7 @@ class BaseProvider(ABC):
         self.max_validation_retries = max_validation_retries
         self.final_directive = final_directive
         self.calls = 0
+        self.finish_reason: str | None = None  # pose par `_raw`, pour la trace
 
     @abstractmethod
     def _raw(
@@ -170,6 +171,7 @@ class BaseProvider(ABC):
                     tool_calls=_outils_demandes(text),
                     input_tokens=usage.prompt_tokens,
                     output_tokens=usage.completion_tokens,
+                    finish_reason=self.finish_reason,
                 )
             total = total + usage
             self.calls += 1
@@ -301,7 +303,7 @@ class OpenAICompatibleProvider(BaseProvider):
         # (certains backends plus anciens utilisaient `reasoning`) : on
         # accepte les deux noms de champ.
         reasoning = message.get("reasoning_content") or message.get("reasoning") or ""
-        finish = (data.get("choices") or [{}])[0].get("finish_reason")
+        finish = self.finish_reason = (data.get("choices") or [{}])[0].get("finish_reason")
 
         raw_usage = data.get("usage") or {}
         completion = int(raw_usage.get("completion_tokens", 0))
