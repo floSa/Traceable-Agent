@@ -1,8 +1,10 @@
 """Les exemples et les cadres reels, chacun dans son processus, avec un faux modele."""
 
 import os
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -86,6 +88,32 @@ def test_mcp_relie_deux_processus(lancer, tmp_path):
         ("lire", ["mcp-documents"]),
         ("additionner", ["mcp-documents"]),
     ]
+
+
+def test_mcp_en_http(lancer, tmp_path, monkeypatch):
+    with socket.socket() as libre:
+        libre.bind(("127.0.0.1", 0))
+        port = libre.getsockname()[1]
+    serveur = subprocess.Popen(
+        [sys.executable, str(EXEMPLES / "mcp_serveur.py")],
+        cwd=tmp_path,
+        env={**os.environ, "MCP_PORT": str(port)},
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(100):
+            with socket.socket() as essai:
+                if essai.connect_ex(("127.0.0.1", port)) == 0:
+                    break
+            time.sleep(0.2)
+        monkeypatch.setenv("MCP_URL", f"http://127.0.0.1:{port}/mcp")
+        trace = lancer(exemple("mcp_client.py"))
+    finally:
+        serveur.terminate()
+        serveur.wait(10)
+    assert len(list(tmp_path.glob("traces/*/*.jsonl"))) == 2
+    assert signaux(trace) == [(5, "repeated"), (7, "refused"), (9, "tool_error"), (11, "tool_error")]
+    assert trace.steps[2].via == ["mcp-documents"]
 
 
 LANGGRAPH = """

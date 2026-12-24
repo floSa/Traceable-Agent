@@ -1,11 +1,13 @@
 """Un agent dont les outils sont sur un serveur MCP, dans un autre processus.
 
 Client et serveur ecrivent chacun leur fichier ; l'identifiant de trace voyage
-dans le protocole MCP, et la lecture reunit les deux.
+dans le protocole MCP, et la lecture reunit les deux. Le serveur est lance ici en
+stdio ; pour un serveur HTTP deja lance : MCP_URL=http://127.0.0.1:8765/mcp
 """
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -21,7 +23,8 @@ SERVEUR = Path(__file__).with_name("mcp_serveur.py")
 async def agent(question: str) -> str:
     http = commun.client_http(commun.REPLIQUES)
     messages = [{"role": "user", "content": question}]
-    async with Client(PythonStdioTransport(SERVEUR, python_cmd=sys.executable)) as serveur:
+    stdio = PythonStdioTransport(SERVEUR, python_cmd=sys.executable)
+    async with Client(os.environ.get("MCP_URL") or stdio) as serveur:
         outils = [
             {
                 "type": "function",
