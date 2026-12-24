@@ -290,3 +290,15 @@ def test_surcout(dossier):
             with ta.model_call("faux", message):
                 pass
     assert time.perf_counter() - debut < 5
+
+
+def test_eteindre_par_la_variable_standard(tmp_path):
+    """OTEL_SDK_DISABLED : pour les tests d'un projet, qui n'ont pas a ecrire de traces."""
+    programme = f"""
+import traceable_agent as ta
+ta.start({str(tmp_path / "traces")!r})
+with ta.agent("a"), ta.tool_call("t") as o: assert o.result(3) == 3
+"""
+    env = {**os.environ, "OTEL_SDK_DISABLED": "true"}
+    subprocess.run([sys.executable, "-c", programme], check=True, env=env)
+    assert not (tmp_path / "traces").exists()

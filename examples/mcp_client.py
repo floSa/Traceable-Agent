@@ -57,10 +57,13 @@ def demander(http, messages: list, outils: list) -> dict:
             json={"model": commun.MODELE, "messages": messages, "tools": outils, "temperature": 0},
         )
         reponse.raise_for_status()
-        choix = reponse.json()["choices"][0]
+        corps = reponse.json()
+        choix, usage = corps["choices"][0], corps.get("usage", {})
         appel.output(
             choix["message"].get("content"),
             tool_calls=choix["message"].get("tool_calls") or (),
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
             finish_reason=choix["finish_reason"],
         )
         return choix["message"]
