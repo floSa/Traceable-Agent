@@ -8,6 +8,8 @@
 ![Typer](https://img.shields.io/badge/Typer-0.27-0B7285)
 ![LLM](https://img.shields.io/badge/LLM-chat_(service_central)-412991?logo=openai&logoColor=white)
 
+> Toutes les commandes de ce document se lancent depuis `examples/enquete/`.
+
 ## Sommaire
 
 - [Architecture](#architecture)
@@ -392,7 +394,7 @@ L'application n'utilise plus la clé maîtresse du service : elle a reçu sa cl�
 uv run pytest
 ```
 
-**254 tests, sans aucun LLM.** `FakeProvider` rend du JSON scripté et hérite du même
+**262 tests, sans aucun LLM.** `FakeProvider` rend du JSON scripté et hérite du même
 mécanisme de retry que le vrai provider : tester la boucle sans modèle teste aussi ce qui
 rend un petit modèle exploitable.
 
