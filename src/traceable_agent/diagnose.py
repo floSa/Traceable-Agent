@@ -93,6 +93,8 @@ def _one_step(step: Step) -> Iterator[Signal]:
         detail = f"{step.tool or step.name} : {step.error}"
         # LangChain range l'erreur d'un outil dans son resultat, sans message
         if said := step.message or step.attributes.get(c.RESULT):
+            if "Traceback" in str(said):  # l'erreur est a la fin
+                said = str(said).strip().splitlines()[-1]
             detail += f" ({_short(said)})"
         if step.kind == "agent":
             # un agent qui en enveloppe directement un autre : un seul signal, au sommet

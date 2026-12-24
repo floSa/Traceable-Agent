@@ -146,6 +146,12 @@ def test_erreur_rangee_dans_le_resultat(dossier):
     assert "fichier introuvable" in diagnose(dossier.trace())[0].detail
 
 
+def test_trace_d_appels_python_reduite_a_sa_fin(dossier):
+    with ta.agent("a"), ta.tool_call("bac") as appel:
+        appel.error("---\nKeyError  Traceback (most recent call last)\n  ligne 8\nKeyError: 'age'\n")
+    assert diagnose(dossier.trace())[0].detail == "bac : ToolError (KeyError: 'age')"
+
+
 def test_abstention_honnete_apres_un_refus(dossier):
     """Mesure sur un vrai modele : repondre « je n'ai pas le droit » n'est pas une faute de plus."""
     with ta.agent("a"):
