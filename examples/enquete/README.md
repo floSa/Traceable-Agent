@@ -9,6 +9,8 @@
 ![LLM](https://img.shields.io/badge/LLM-chat_(service_central)-412991?logo=openai&logoColor=white)
 
 > Toutes les commandes de ce document se lancent depuis `examples/enquete/`.
+>
+> Ce moteur est un exemple complet de la brique [Traceable-Agent](../../README.md) : `inv run` écrit une trace dans `traces/`, à lire avec `uv run traceable diagnose <fichier>`.
 
 ## Sommaire
 
@@ -23,6 +25,7 @@
 - [Ce que gemma4:e4b a imposé](#ce-que-gemma4e4b-a-imposé-mesuré-pas-supposé)
 - [Tests](#tests)
 - [Structure du projet](#structure-du-projet)
+- [Dossier utilisé avant le déplacement](#dossier-utilisé-avant-le-déplacement)
 - [Limites connues](#limites-connues)
 - [Licences & composants](#licences--composants)
 
@@ -416,7 +419,7 @@ rend un petit modèle exploitable.
 ## Structure du projet
 
 ```text
-traceable-agent/
+examples/enquete/
 ├── engine/
 │   ├── schemas.py          # tout l'état persisté + les sorties structurées des LLM
 │   ├── plan.py             # plan.md : écriture atomique, verrouillée, revalidée
@@ -448,6 +451,16 @@ traceable-agent/
 ├── tests/
 ├── config.yml              # les six paramètres explicites
 └── .env.example
+```
+
+## Dossier utilisé avant le déplacement
+
+Ce moteur occupait la racine du dépôt. `git` ne déplace pas les fichiers qu'il ignore : si vous l'utilisiez déjà, faites-le une fois, **depuis la racine du dépôt** :
+
+```bash
+mv .env examples/enquete/.env
+mv investigations/*/ examples/enquete/investigations/
+mv data/*.duckdb data/*_dictionnaire.md examples/enquete/data/
 ```
 
 ## Limites connues

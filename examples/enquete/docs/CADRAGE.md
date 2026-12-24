@@ -67,7 +67,7 @@ synthèse qui distingue ce qui est établi de ce qui ne l'est pas.
 | Contrainte | Détail |
 |---|---|
 | Langage | Python 3.12, géré par `uv` (jamais `venv` + `pip`) |
-| Modèle | Le service central [`LLM-Service`](../../LLM-Service/) — **aucun Ollama propre au projet** |
+| Modèle | Le service central [`LLM-Service`](../../../../LLM-Service/) — **aucun Ollama propre au projet** |
 | Dépendances | pydantic v2, httpx, python-frontmatter, ruamel.yaml, typer, rich, jinja2 ; duckdb uniquement pour le pack `sql` |
 | Framework d'agents | Aucun. La boucle doit tenir sous 200 lignes lisibles |
 | Matériel | GPU 16 Go partagé — d'où un modèle « E4B » et un budget de tokens explicite |
@@ -267,7 +267,7 @@ conception**, pas un comportement :
 
 - **Service LLM central** : `~/mes_projets/Projet-IA/LLM-Service` — LiteLLM devant
   llama.cpp, mutualisé pour tout le parc, et son guide
-  [`docs/brancher-un-projet.md`](../../LLM-Service/docs/brancher-un-projet.md).
+  [`docs/brancher-un-projet.md`](../../../../LLM-Service/docs/brancher-un-projet.md).
   Ce projet relève du cas « application `uv` locale », qui tape l'endpoint
   OpenAI-compatible publié sur l'hôte.
 - **Modèle** : `chat` (Qwen3.5) — modèle à raisonnement (activé par défaut côté service,
