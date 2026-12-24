@@ -25,13 +25,13 @@
 Il faut Python 3.12 ou plus, et [uv](https://docs.astral.sh/uv/). Dans votre projet :
 
 ```bash
-uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent"
+uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite"
 echo "traces/" >> .gitignore
 ```
 
 Le paquet s'appelle `agent-tracable`, car `traceable-agent` est pris sur PyPI par un autre produit. L'import reste `traceable_agent`.
 
-Tant que cette version n'est pas dans la branche principale, ajoutez `@brique-tracabilite` à la fin de l'adresse.
+`@brique-tracabilite` est la branche qui contient la brique : la branche principale n'a encore que l'ancien moteur, et `uv add` y échoue.
 
 ## Brancher en cinq minutes
 
@@ -92,9 +92,10 @@ La liste complète est dans [les limites](docs/limites.md#2-limites).
 
 ## Exemples
 
-Dans une copie de ce dépôt, avec un faux modèle : ni clé, ni réseau.
+Avec un faux modèle : ni clé, ni réseau une fois installé.
 
 ```bash
+git clone -b brique-tracabilite https://github.com/floSa/Traceable-Agent && cd Traceable-Agent
 uv sync
 uv run python examples/react_langgraph.py
 ```

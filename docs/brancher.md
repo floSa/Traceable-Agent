@@ -2,12 +2,13 @@
 
 Ce guide part de zéro. Vous n'avez pas besoin de connaître OpenTelemetry.
 
-**Quatre mots à connaître :**
+**Cinq mots à connaître :**
 
 - **étape** : une action de l'agent. Un appel de modèle, un appel d'outil, un contrôle.
 - **trace** : toutes les étapes d'une exécution, rangées en arbre.
 - **journal** : ce qui écrit la trace dans un fichier.
 - **signal** : une étape que le diagnostic vous conseille de regarder.
+- **instrumentation** : du code déjà écrit qui crée les étapes à votre place, pour LangChain ou Pydantic AI. Sans elle, vous entourez vos appels à la main.
 
 ## Sommaire
 
@@ -31,11 +32,13 @@ Ce guide part de zéro. Vous n'avez pas besoin de connaître OpenTelemetry.
 Il faut Python 3.12 ou plus, et [uv](https://docs.astral.sh/uv/). Dans le dossier de votre projet (celui du `pyproject.toml` ; sinon, `uv init` le crée) :
 
 ```bash
-uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent"
+uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite"
 echo "traces/" >> .gitignore
 ```
 
-Le paquet s'appelle `agent-tracable`, l'import `traceable_agent`. Tant que la brique n'est pas dans la branche principale du dépôt, ajoutez `@brique-tracabilite` à la fin de l'adresse.
+Le paquet s'appelle `agent-tracable`, l'import `traceable_agent`. Sans `pyproject.toml`, avec un environnement déjà créé : `uv pip install` et la même adresse, puis `traceable` au lieu de `uv run traceable`.
+
+`@brique-tracabilite` est la branche qui contient la brique.
 
 La deuxième ligne compte : les traces contiennent vos échanges **en clair**. Elles ne doivent pas partir dans git.
 
@@ -70,7 +73,7 @@ echo "loyer 700, courses 300" > budget.txt
 Il faut l'option `langgraph`, qui installe l'instrumentation officielle d'OpenTelemetry pour LangChain :
 
 ```bash
-uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent" langchain langchain-openai
+uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite" langchain langchain-openai
 ```
 
 ```python
@@ -98,7 +101,24 @@ print(etat["messages"][-1].text)
 
 C'est tout. `name=` donne son nom à l'agent dans la trace. `thread_id`, si vous en avez un, y est gardé comme numéro de conversation.
 
-**Un outil refusé par un middleware apparaît quand même.** L'instrumentation ne crée pas d'étape pour lui, mais la brique compare ce que le modèle a demandé et ce qui a tourné. Elle signale « demandé, pas exécuté », avec le texte rendu au modèle. Exemple complet : [react_langgraph.py](../examples/react_langgraph.py).
+**Un outil refusé par un middleware apparaît quand même.** L'instrumentation ne crée pas d'étape pour lui, mais la brique compare ce que le modèle a demandé et ce qui a tourné. Elle signale « demandé, pas exécuté », avec le texte rendu au modèle. Pour un signal plus clair, « appel refusé » avec votre motif, déclarez le refus dans le middleware :
+
+```python
+from langchain.agents.middleware import wrap_tool_call
+from langchain.messages import ToolMessage
+
+
+@wrap_tool_call
+def garde_fou(requete, executer):
+    demande = requete.tool_call
+    if ".." not in demande["args"].get("chemin", ""):
+        return executer(requete)
+    ta.not_run(demande["name"], "chemin interdit", args=demande["args"], id=demande["id"])
+    return ToolMessage("REFUSÉ : chemin interdit", tool_call_id=demande["id"], name=demande["name"])
+
+
+agent = create_agent(ChatOpenAI(model=os.environ["MODELE"]), [lire], middleware=[garde_fou], name="lecteur")
+```
 
 **Votre faux modèle de test peut être invisible.** L'instrumentation ignore un modèle sans nom. C'est le cas de `GenericFakeChatModel` : la trace dit alors « Aucun appel de modèle enregistré ». Les [exemples](../examples/commun.py) gardent `ChatOpenAI` et remplacent seulement le client HTTP.
 
@@ -172,7 +192,7 @@ Si un nœud lance un agent Pydantic AI, passez `instrument=["langgraph", "pydant
 Comme pour LangGraph. Le sous-agent se range sous l'outil `task` qui l'a appelé.
 
 ```bash
-uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent" deepagents langchain-openai
+uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite" deepagents langchain-openai
 ```
 
 ```python
@@ -350,6 +370,8 @@ Trois points à ne pas manquer :
 - **Passez l'`id` de la demande**, au modèle comme à l'outil. C'est lui qui relie les deux quand plusieurs outils partent en même temps.
 - **Une exception dans un bloc `with` est notée, puis relancée telle quelle.** Votre gestion d'erreurs ne change pas. Placez donc le `try` autour du bloc, pas dedans.
 
+**Avec `async`**, rien ne change : les mêmes `with` entourent vos `await`, et `asyncio.gather` garde le bon parent. Seuls les fils d'exécution demandent une précaution ([piège 5](#11-pièges-rencontrés)).
+
 Un modèle appelé en flux (*streaming*) : gardez le bloc ouvert jusqu'au dernier morceau, puis appelez `appel.output(...)` avec le texte assemblé.
 
 La même boucle en HTTP direct, sans kit : [boucle_maison.py](../examples/boucle_maison.py).
@@ -513,7 +535,7 @@ Les pièges 1, 2, 7 et 8 viennent de deux branchements réels : un projet LangGr
 | 2 | Un outil échoue, et la trace dit qu'il a réussi | L'erreur est rendue **comme un texte** (« ERREUR SQL : … ») pour que le modèle la lise | `outil.error("…")` dans une boucle maison ; `ta.check("requête SQL", False, "…")` dans un outil LangGraph ou Pydantic AI |
 | 3 | Une recherche ne trouve rien, sans signal | « aucune correspondance » est un texte, pas une liste vide | `ta.check("la recherche trouve", False)` |
 | 4 | Un fichier par appel au lieu d'un par exécution | Rien n'entoure les appels | `with ta.agent(...)` autour de l'exécution |
-| 5 | Des étapes manquent, dans un fichier à part | Un `ThreadPoolExecutor` ne transmet pas le contexte à ses fils | `fils.submit(contextvars.copy_context().run, travail)` |
+| 5 | Des étapes manquent, dans un fichier à part | Un `ThreadPoolExecutor` ne transmet pas le contexte à ses fils | `fils.submit(contextvars.copy_context().run, travail)`, avec **une copie par tâche**. `fils.map` ne convient pas : la même copie servirait à plusieurs fils, d'où `RuntimeError: cannot enter context` |
 | 6 | `Overriding of current TracerProvider is not allowed` | Le projet règle son propre OpenTelemetry **après** `ta.start` : son réglage est ignoré | Régler le vôtre d'abord. La brique s'y ajoute. Attention, cet export-là n'est pas masqué par elle |
 | 7 | Les tests du projet écrivent des traces | `ta.start` est dans le code qu'ils appellent | En tête de `conftest.py` : `os.environ.setdefault("OTEL_SDK_DISABLED", "true")`. Cela éteint tout OpenTelemetry pendant les tests |
 | 8 | La trace montre une bonne réponse, l'utilisateur en a lu une autre | Votre code a remplacé celle du modèle, ou lui a imposé une action | `execution.output(reponse_finale)`, et `ta.check(...)` là où le code prend la main |

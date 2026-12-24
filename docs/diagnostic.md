@@ -49,7 +49,8 @@ Trace 2e1634f6c73deda04936c26191c5702d : terminée, 4 signal(aux)
   - `terminée` ;
   - `arrêtée sur <erreur>` ;
   - `interrompue, ou encore en cours` : le programme a été tué, ou il tourne encore.
-- **Le numéro d'étape** est celui de `show` et de la page HTML.
+- **Le numéro d'étape** est celui de `show` et de la page HTML. Un outil refusé sans `ta.not_run` n'a pas d'étape : `demandé, pas exécuté` porte alors le numéro du **modèle** qui l'a demandé.
+- **Dans une erreur**, `invoke_agent lecteur` est l'agent nommé « lecteur », et `chat qwen` un appel au modèle nommé « qwen ». Ce sont les noms du standard. (Le modèle de nos essais s'appelle « chat », d'où `chat chat` plus bas.)
 - **Après la flèche →**, ce que le modèle a reçu en retour de sa demande.
 
 Cette trace vient de l'exemple LangGraph, où un faux modèle joue quatre pannes voulues.
