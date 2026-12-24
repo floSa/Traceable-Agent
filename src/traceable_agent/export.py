@@ -74,9 +74,10 @@ def _read(path: Path, with_content: bool) -> tuple[list[dict], int]:
 
 
 def _for_platforms(span: dict[str, Any]) -> None:
-    """Deux ecarts constates dans Langfuse 4.83 : la page y etait illisible, ou trompeuse."""
+    """Trois ecarts constates dans Langfuse 4.83 : page illisible, trompeuse, ou muette."""
     attributes = span.get("attributes", [])
-    decided = any(a["key"] == c.DECISION for a in attributes)
+    text = {a["key"]: a.get("value", {}).get("stringValue") for a in attributes}
+    decided = c.DECISION in text
     for a in attributes:
         # des messages structures s'affichent bruts ; en JSON, ils se lisent
         if a.get("value", {}).keys() & {"arrayValue", "kvlistValue"}:
@@ -86,6 +87,12 @@ def _for_platforms(span: dict[str, Any]) -> None:
         # un appel refuse portant `gen_ai.tool.*` passe pour un outil execute
         if decided and a["key"].startswith("gen_ai.tool."):
             a["key"] = a["key"].replace("gen_ai.", "traceable.", 1)
+    if decided or text.get(c.CHECK_LABEL) == "fail":  # sinon, rien ne les distingue a l'ecran
+        why = text.get(c.REASON) or text.get(c.CHECK_DETAIL) or ""
+        for key, value in (("level", "WARNING"), ("status_message", why)):
+            attributes.append(
+                {"key": f"langfuse.observation.{key}", "value": {"stringValue": value}}
+            )
 
 
 def _rejected(answer: bytes) -> int:

@@ -126,6 +126,8 @@ def test_export_lisible_par_une_plateforme(dossier, collecteur):
     )
     assert json.loads(modele["gen_ai.output.messages"]["stringValue"]) == [message]
     assert "arrayValue" in modele["gen_ai.response.finish_reasons"]
+    assert refus["langfuse.observation.level"]["stringValue"] == "WARNING"
+    assert refus["langfuse.observation.status_message"]["stringValue"] == "interdit"
     assert "gen_ai.tool.name" not in refus and refus["traceable.tool.name"]["stringValue"] == "lire"
 
 
