@@ -269,3 +269,35 @@ def test_sans_contenu_le_diagnostic_dit_ce_qu_il_ne_voit_pas(dossier):
         tour(texte="fini")
     assert dossier.signals() == []
     assert "Contenu non enregistré" in blind_spots(dossier.trace())[0]
+
+
+def test_outils_demandes_dans_du_texte(dossier):
+    """Le modele ecrit sa demande en texte : la trace ne la voit pas, elle doit le dire."""
+    with ta.agent("a"):
+        for _ in range(2):
+            tour(texte='{"outil": "lire", "f": "a"}')
+            outil("lire", {"f": "a"})
+        tour(texte="Fini.")
+    assert dossier.signals() == []
+    (note,) = blind_spots(dossier.trace())
+    assert note.startswith("2 outil(s) exécuté(s), aucun demandé")
+
+
+def test_objets_du_kit_openai(dossier):
+    """Le kit rend des objets, pas des dicts : les passer tels quels doit marcher."""
+    from openai.types.chat import ChatCompletionMessage
+
+    fonction = {"name": "lire", "arguments": '{"f": "a"}'}
+    message = ChatCompletionMessage.model_validate(
+        {"role": "assistant", "tool_calls": [{"id": "1", "type": "function", "function": fonction}]}
+    )
+    with ta.agent("a"):
+        with ta.model_call("faux") as appel:
+            appel.output(message.content, tool_calls=message.tool_calls)
+        outil("lire", {"f": "a"}, "1")
+        with ta.model_call("faux", [message]) as appel:
+            appel.output("Fini.", tool_calls=None)
+        tour(object(), texte="forme inconnue")  # n'arrete pas l'agent
+    tours = [s for s in dossier.trace().steps if s.kind == "model"]
+    assert [(r.id, r.name, r.args) for r in tours[0].requests] == [("1", "lire", {"f": "a"})]
+    assert dossier.signals() == []

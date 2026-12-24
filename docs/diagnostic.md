@@ -207,11 +207,10 @@ Elles disent ce que les règles **n'ont pas pu vérifier**. Elles ne changent pa
 | Ligne | Ce qu'elle veut dire |
 |---|---|
 | Aucun appel de modèle enregistré | Sans les demandes du modèle, ni oubli ni répétition ne se voient. Normal pour un agent sans modèle, sinon revoir le [branchement](brancher.md#10-vérifier-le-branchement) |
+| N outil(s) exécuté(s), aucun demandé par le modèle | Le modèle demande ses outils dans du texte, ou c'est votre code qui les choisit. Dans le premier cas, voir le [piège 1](brancher.md#11-pièges-rencontrés) |
 | Contenu non enregistré | La trace a été écrite avec `content="none"` |
 | Contrôle non vérifiable | Un `ta.check(..., None, ...)` : ni réussi, ni échoué |
 | N ligne(s) illisible(s) dans les fichiers | Le fichier est abîmé, souvent par un arrêt en pleine écriture. Le reste est lu |
-
-Un angle mort n'est **pas** annoncé : si le modèle demande ses outils dans du texte, ni les répétitions ni les oublis ne sont vus, sans aucune ligne « à savoir ». Voir le [piège 1](brancher.md#11-pièges-rencontrés).
 
 ---
 

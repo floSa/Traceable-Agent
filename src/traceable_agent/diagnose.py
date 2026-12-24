@@ -62,6 +62,15 @@ def blind_spots(trace: Trace) -> list[str]:
         notes.append("Aucun appel de modèle enregistré : appels refusés ou répétés invisibles.")
     elif any(s.end and not s.failed for s in calls) and not any(s.messages(c.OUTPUT) for s in calls):
         notes.append("Contenu non enregistré : appels refusés, répétés ou modifiés invisibles.")
+    for agent in {id(s.agent): s.agent for s in calls}.values():
+        mine = [s for s in trace.steps if s.agent is agent]
+        turns = [s for s in mine if s.kind == "model" and s.messages(c.OUTPUT)]
+        tools = sum(s.kind == "tool" for s in mine)
+        if turns and tools and not any(s.requests for s in turns):
+            notes.append(
+                f"{tools} outil(s) exécuté(s), aucun demandé par le modèle dans la trace : "
+                "appels refusés, répétés ou modifiés invisibles."
+            )
     for step in trace.steps:
         if step.kind == "check" and step.attributes.get(c.CHECK_LABEL) == "not_applicable":
             detail = step.attributes.get(c.CHECK_DETAIL) or "sans détail"
