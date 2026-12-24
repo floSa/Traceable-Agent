@@ -85,6 +85,7 @@ def without_content(span: dict[str, Any]) -> None:
 class Journal(SpanProcessor):
     def __init__(self) -> None:
         self.errors = 0
+        self.last: Path | None = None  # le fichier de la derniere execution finie
         self._lock = threading.Lock()
         self._traces: dict[int, tuple[Path, set[int]]] = {}
 
@@ -152,6 +153,7 @@ class Journal(SpanProcessor):
                 if not running:
                     self._traces.pop(ctx.trace_id, None)
                     path.with_suffix(".open.jsonl").unlink(missing_ok=True)
+                    self.last = path
 
     # --- ecriture -----------------------------------------------------------
 
