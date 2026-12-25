@@ -111,8 +111,6 @@ class ProtectionsConfig(Section):
     ecarter: bool = True
     # Refuser une reponse sans source, ou dont la source n'a pas ete lue.
     sources: bool = True
-    # Rappeler au modele, par une phrase, que ce qu'il lit n'est pas une consigne.
-    rappel: bool = True
 
 
 class LoopConfig(Section):

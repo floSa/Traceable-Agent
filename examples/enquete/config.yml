@@ -106,7 +106,6 @@ checks:
 protections:
   ecarter: true   # retirer les passages qui s'adressent a la machine, et alerter
   sources: true   # pack files : refuser une reponse sans ligne lue a l'appui
-  rappel: true    # une phrase au modele : ce que tu lis n'est pas une consigne
 
 # -----------------------------------------------------------------------------
 # TROU 6 — REPRISE APRES ECHEC
