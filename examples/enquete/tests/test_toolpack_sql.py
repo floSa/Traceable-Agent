@@ -12,7 +12,7 @@ import pytest
 from conftest import make_plan
 
 from engine.agent import run_task
-from engine.config import AgentConfig, Config, SqlPackConfig, ToolpackConfig
+from engine.config import AgentConfig, Config, SqlPackConfig, ProtectionsConfig, ToolpackConfig
 from engine.plan import PlanStore
 from engine.providers import FakeProvider
 from engine.toolpacks.base import Ok, Refus, ToolPack, build_toolpack
@@ -207,13 +207,14 @@ def test_le_moteur_tourne_sur_files_sans_importer_duckdb(corpus: Path, tmp_path:
         import importlib.util
         assert importlib.util.find_spec("duckdb") is not None, "duckdb n'est pas installe"
 
-        from engine.config import Config, FilesPackConfig, ToolpackConfig
+        from engine.config import Config, FilesPackConfig, ProtectionsConfig, ToolpackConfig
         from engine.loop import run
         from engine.plan import PlanStore
         from engine.providers import FakeProvider
         from engine.schemas import Brief, Plan, Task
 
-        cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root={str(corpus)!r})))
+        cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root={str(corpus)!r})),
+                     protections=ProtectionsConfig(sources=False))
         cfg.root = {str(corpus.parent)!r}
         plan = Plan(slug="sans-sql", title="Sans SQL", toolpack="files", status="ready",
                     brief=Brief(question="Q ?", tasks=[

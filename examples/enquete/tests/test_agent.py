@@ -7,7 +7,7 @@ from pathlib import Path
 from conftest import make_plan
 
 from engine.agent import run_task
-from engine.config import AgentConfig, Config, FilesPackConfig, ToolpackConfig
+from engine.config import AgentConfig, Config, FilesPackConfig, ProtectionsConfig, ToolpackConfig
 from engine.plan import PlanStore
 from engine.providers import FakeProvider
 from engine.toolpacks.files import FilesToolPack
@@ -17,6 +17,7 @@ def cfg_for(corpus: Path, **agent_kw) -> Config:
     c = Config(
         toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))),
         agent=AgentConfig(**agent_kw),
+        protections=ProtectionsConfig(sources=False),  # voir test_consignes_cachees.py
     )
     c.root = corpus.parent
     return c
@@ -174,8 +175,9 @@ def test_la_description_du_pack_ancre_l_agent_dans_le_corpus_reel(
     """Sans echantillon des fichiers presents, l'agent invente des chemins."""
     cfg, plan, task, pack, store = setup(corpus, tmp_path)
     description = pack.describe()
-    assert "notes/a.md" in description  # fichiers reellement presents
-    assert "secret.txt" not in description  # mais seulement dans le perimetre
+    assert "notes/a.md" in pack.apercu()  # fichiers reellement presents
+    assert "secret.txt" not in pack.apercu()  # mais seulement dans le perimetre
+    assert "notes/a.md" not in description  # un nom de fichier n'est pas une consigne
     assert "n'ecris JAMAIS" in description  # pas de prefixe de racine
 
 

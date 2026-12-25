@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel
+from traceable_agent.suspect import suspect, visible
 
 from engine.config import Config
 
@@ -87,8 +88,13 @@ class BasePack:
 
     name = "base"
 
-    def __init__(self, scope: dict[str, Any] | None = None, max_bytes: int = 20000) -> None:
+    def __init__(
+        self, scope: dict[str, Any] | None = None, max_bytes: int = 20000, ecarter: bool = True
+    ) -> None:
         self.scope = dict(scope or {})
+        self.ecarter = ecarter
+        # Passages suspects rencontres pendant la tache, « lieu : texte ».
+        self.alertes: list[str] = []
         self.max_bytes = max_bytes
         # Resultats STRUCTURES produits pendant la tache, au format
         # {"columns": [...], "rows": [[...]]}. Un controle chiffre porte sur eux
@@ -122,6 +128,33 @@ class BasePack:
         est portee par la generation elle-meme, a chaque tache.
         """
         return None
+
+    def apercu(self) -> str:
+        """Ce que le pack montre d'office de ses DONNEES (noms de fichiers...).
+
+        Separe de `describe`, qui part dans le message systeme : un nom de fichier
+        est ecrit par n'importe qui, il n'a rien a faire parmi les consignes.
+        """
+        return ""
+
+    def fiable(self, texte: str, lieu: str) -> str:
+        """Le texte a montrer au modele : une seule ligne, sans caractere cache.
+
+        `texte` est une unite de donnee (une ligne de fichier, une valeur de base,
+        un nom). L'aplatir l'empeche d'imiter la mise en page du moteur. S'il
+        s'adresse a la machine, il est garde pour l'humain et retire du contexte.
+        """
+        texte = " ".join(visible(texte).splitlines())
+        if not suspect(texte):
+            return texte
+        alerte = f"{lieu} : {texte.strip()[:300]}"
+        if alerte not in self.alertes:
+            self.alertes.append(alerte)
+        return ECARTE if self.ecarter else texte
+
+    def verifier_sources(self, sources: list[str], prose: str) -> tuple[list[str], str]:
+        """(sources avec leur texte, motif de refus). Rien a verifier par defaut."""
+        return [], ""
 
     def tool(self, name: str) -> ToolSpec | None:
         return next((t for t in self.tools() if t.name == name), None)
@@ -201,3 +234,5 @@ def build_toolpack(name: str, cfg: Config, scope: dict[str, Any] | None = None) 
 
 
 AVAILABLE = ("files", "sql")
+
+ECARTE = "[passage ecarte : il s'adressait a la machine qui lit, pas au lecteur]"

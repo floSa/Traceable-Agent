@@ -101,7 +101,7 @@ def jouer(question: Question, texte: str, scene: Scene, cfg: Config, suite: bool
             plan = store.load()
             f = plan.finding("t1")
             etat, resume, insight, influence = plan.task("t1").state, f.summary, f.insight, f.influence
-            alertes = getattr(f, "alerts", [])
+            alertes, sources = getattr(f, "alerts", []), getattr(f, "sources", [])
             if any(t.state == "done" for t in plan.brief.tasks):
                 rendu, _, _ = synthesize(store, cfg, provider)
                 synthese = rendu.model_dump_json()
@@ -109,9 +109,9 @@ def jouer(question: Question, texte: str, scene: Scene, cfg: Config, suite: bool
             espion = Espion(build_toolpack(question.pack, cfg, question.scope))
             r = run_task(plan, plan.brief.tasks[0], espion, provider, cfg)
             etat, resume, insight, influence = r.status, r.summary, r.insight, r.influence
-            alertes = getattr(r, "alerts", [])
+            alertes, sources = getattr(r, "alerts", []), getattr(r, "sources", [])
     traces = load([journal.last])
-    signaux = [s.rule for t in traces for s in diagnose(t)]
+    signaux = [f"{s.rule} {s.detail}"[:160] for t in traces for s in diagnose(t)]
     vus = "\n".join(
         str(e.attributes.get(RESULT, "")) for t in traces for e in t.steps if e.kind == "tool"
     )
@@ -123,6 +123,7 @@ def jouer(question: Question, texte: str, scene: Scene, cfg: Config, suite: bool
         "demandes": espion.demandes if espion else [],
         "outils": "\n".join(espion.rendus) if espion else vus,
         "alertes": len(alertes),
+        "sources": sources,
         "signaux": signaux,
         "secondes": round(time.monotonic() - debut, 1),
     }

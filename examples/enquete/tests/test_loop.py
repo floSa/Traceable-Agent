@@ -9,7 +9,7 @@ from pathlib import Path
 from conftest import make_plan
 
 from engine import loop as loop_module
-from engine.config import AgentConfig, Config, FilesPackConfig, LoopConfig, StopConfig, ToolpackConfig
+from engine.config import AgentConfig, Config, FilesPackConfig, LoopConfig, StopConfig, ProtectionsConfig, ToolpackConfig
 from engine.loop import run
 from engine.plan import PlanStore
 from engine.providers import FakeProvider
@@ -25,7 +25,8 @@ TOOL = {"action": "call_tool", "tool": "grep", "args": {"pattern": "churn", "glo
 
 
 def cfg_for(corpus: Path, **kw) -> Config:
-    c = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))), **kw)
+    c = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))),
+               protections=ProtectionsConfig(sources=False), **kw)
     c.root = corpus.parent
     return c
 

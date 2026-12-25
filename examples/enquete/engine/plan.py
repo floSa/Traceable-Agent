@@ -62,9 +62,12 @@ _HANDLER = _RuamelHandler()
 
 
 def jinja_env() -> Environment:
+    """Le rapport HTML echappe tout : son texte vient d'un modele qui a lu des
+    fichiers. Le markdown de `plan.md` reste brut."""
     env = Environment(
         loader=FileSystemLoader(TEMPLATES_DIR),
         undefined=StrictUndefined,
+        autoescape=lambda nom: bool(nom) and ".html" in nom,
         trim_blocks=True,
         lstrip_blocks=True,
         keep_trailing_newline=True,

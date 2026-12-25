@@ -60,6 +60,12 @@ _(aucun)_
 - **Insight** : {{ f.insight }}
 - **Influence** : {{ f.influence }}
 - **Artefacts** : {{ f.artifacts | join(", ") or "—" }}
+{% for s in f.sources %}
+- **Source** : {{ s }}
+{% endfor %}
+{% for a in f.alerts %}
+- **ALERTE, texte adresse a la machine** : {{ a }}
+{% endfor %}
 {% if f.chart %}
 - **Chart** : {{ f.chart }}
 {% endif %}

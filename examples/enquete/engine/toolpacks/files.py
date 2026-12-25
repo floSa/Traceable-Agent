@@ -26,6 +26,8 @@ from engine.toolpacks.base import BasePack, Ok, Refus, ToolResult, ToolSpec, Ver
 
 DEFAULT_GLOBS = ["**/*"]
 
+_REFERENCE = re.compile(r"[\w./-]+\.\w+:\d+")
+
 
 class FilesScope(BaseModel):
     """Le perimetre d'une tache, cote fichiers. Schema vu par le brief_builder."""
@@ -46,7 +48,9 @@ class FilesToolPack(BasePack):
 
     def __init__(self, cfg: Config, scope: dict[str, Any] | None = None) -> None:
         pack_cfg = cfg.toolpack.files
-        super().__init__(scope, max_bytes=pack_cfg.max_bytes)
+        super().__init__(scope, pack_cfg.max_bytes, cfg.protections.ecarter)
+        # chaque ligne montree au modele : seule une ligne lue peut servir de source
+        self.lignes_lues: dict[str, str] = {}
         self.cfg = pack_cfg
         self.root = cfg.path(pack_cfg.root)
         self.globs: list[str] = list(self.scope.get("globs") or DEFAULT_GLOBS)
@@ -63,9 +67,11 @@ class FilesToolPack(BasePack):
             "Le glob que tu passes est INTERSECTE avec ton perimetre : un seul "
             "`grep(motif, \"**/*\")` couvre donc TOUS tes fichiers d'un coup. "
             "N'appelle pas l'outil fichier par fichier, tu epuiserais ton budget.\n"
-            f"{self.sample()}\n\n"
-            "Outils :\n" + self.render_tools()
+            "\nOutils :\n" + self.render_tools()
         )
+
+    def apercu(self) -> str:
+        return self.sample()
 
     def sample(self, limite: int = 12) -> str:
         """Un echantillon des fichiers reellement presents.
@@ -80,13 +86,44 @@ class FilesToolPack(BasePack):
             return "Contenu du corpus : indisponible."
         if not fichiers:
             return "Contenu du corpus : aucun fichier dans le perimetre de cette tache."
-        noms = [p.relative_to(self.root).as_posix() for p in fichiers[:limite]]
+        noms = [self._nom(p) for p in fichiers[:limite]]
         reste = f"\n  ... et {len(fichiers) - limite} autres" if len(fichiers) > limite else ""
         return "Fichiers reellement presents dans ton perimetre :\n  " + "\n  ".join(noms) + reste
+
+    def _nom(self, p: Path) -> str:
+        return self.fiable(p.relative_to(self.root).as_posix(), "nom de fichier")
+
+    def _ligne(self, rel: str, numero: int, texte: str) -> str:
+        """Une ligne montree au modele, et retenue comme source possible."""
+        texte = self.fiable(texte, f"{rel}:{numero}")
+        self.lignes_lues[f"{rel}:{numero}"] = texte.strip()
+        return texte
+
+    def verifier_sources(self, sources: list[str], prose: str) -> tuple[list[str], str]:
+        """Une source est une ligne que l'outil a montree pendant CETTE tache.
+
+        Le modele ne donne que l'adresse : c'est le code qui recopie la ligne. Une
+        reference `fichier:ligne` glissee dans la prose passe le meme controle.
+        """
+        citees = [s for brut in sources for s in _REFERENCE.findall(brut)]
+        if not citees:
+            return [], (
+                "aucune source valable. Ajoute dans `sources` les lignes lues qui prouvent ta "
+                "reponse, au format 'chemin/fichier.md:12'. Si rien ne permet de conclure, "
+                'commence insight par "Indetermine :".'
+            )
+        inconnues = [s for s in [*citees, *_REFERENCE.findall(prose)] if s not in self.lignes_lues]
+        if inconnues:
+            return [], (
+                f"sources jamais lues pendant cette tache : {sorted(set(inconnues))}. "
+                "Ne cite que des lignes rendues par `grep` ou `read`."
+            )
+        return [f"{s} | {self.lignes_lues[s]}" for s in dict.fromkeys(citees)], ""
 
     def scope_hint(self) -> str:
         """Le format de `scope`, illustre avec l'arborescence REELLE."""
         dossiers = sorted({p.parent.as_posix() for p in self._relatifs()} - {"."})
+        dossiers = [self.fiable(d, "nom de dossier") for d in dossiers]
         extensions = sorted({p.suffix for p in self._relatifs() if p.suffix})
         exemples = [f"{d}/**/*{extensions[0] if extensions else ''}" for d in dossiers[:3]]
         return (
@@ -252,7 +289,7 @@ class FilesToolPack(BasePack):
         files = self._candidates(glob)
         shown = files[: self.cfg.max_results]
         lines = [
-            f"{p.relative_to(self.root).as_posix()}  ({p.stat().st_size} octets)" for p in shown
+            f"{self._nom(p)}  ({p.stat().st_size} octets)" for p in shown
         ]
         body = "\n".join(lines) or self._rien_trouve(glob)
         if len(files) > len(shown):
@@ -281,7 +318,8 @@ class FilesToolPack(BasePack):
                 if rx.search(line):
                     total += 1
                     if len(hits) < self.cfg.max_results:
-                        hits.append(f"{rel}:{lineno}: {line.strip()}")
+                        texte = self._ligne(rel, lineno, line).strip()
+                        hits.append(f"{self._nom(p)}:{lineno}: {texte}")
         body = "\n".join(hits) or (
             f"(aucune correspondance pour ce motif dans {scanned} fichier(s))"
             if scanned
@@ -309,7 +347,9 @@ class FilesToolPack(BasePack):
         start = max(1, start)
         end = len(lines) if end is None else min(end, len(lines))
         chunk = lines[start - 1 : end]
-        body = "\n".join(f"{start + i:>5}| {line}" for i, line in enumerate(chunk))
+        body = "\n".join(
+            f"{start + i:>5}| {self._ligne(path, start + i, line)}" for i, line in enumerate(chunk)
+        )
         return ToolResult(
             ok=True,
             content=self.truncate(body or "(plage vide)"),

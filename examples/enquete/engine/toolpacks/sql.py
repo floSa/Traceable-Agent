@@ -42,6 +42,9 @@ _FONCTIONS_FICHIER = (
     "glob", "parquet_scan", "csv_scan", "sniff_csv",
 )
 
+# Elles fabriquent des lignes, elles n'en lisent pas.
+_FONCTIONS_TABLES_SURES = {"range", "generate_series", "unnest"}
+
 _TABLES = re.compile(r"\b(?:from|join)\s+([a-zA-Z_][\w$]*(?:\.[a-zA-Z_][\w$]*)*)", re.IGNORECASE)
 _CTES = re.compile(r"(?:\bwith\b|,)\s*([a-zA-Z_]\w*)\s+as\s*\(", re.IGNORECASE)
 _LIMIT = re.compile(r"\blimit\s+\d+", re.IGNORECASE)
@@ -186,7 +189,7 @@ class SqlToolPack(BasePack):
 
     def __init__(self, cfg: Config, scope: dict[str, Any] | None = None) -> None:
         pack_cfg = cfg.toolpack.sql
-        super().__init__(scope, max_bytes=cfg.toolpack.files.max_bytes)
+        super().__init__(scope, cfg.toolpack.files.max_bytes, cfg.protections.ecarter)
         self.cfg = pack_cfg
         self.database = cfg.path(pack_cfg.database)
         self.tables: list[str] = [str(t) for t in (self.scope.get("tables") or [])]
@@ -302,9 +305,12 @@ class SqlToolPack(BasePack):
                 "(elles contourneraient les tables declarees)"
             )
 
-        referencees = referenced_tables(sql)
         autorisees = {t.lower() for t in self.tables}
-        if hors_perimetre := sorted(referencees - autorisees):
+        try:
+            hors_perimetre = sorted(self._tables_lues(sql) - autorisees)
+        except FileNotFoundError as exc:
+            return Refus(str(exc))
+        if hors_perimetre:
             return Refus(
                 f"tables hors perimetre : {hors_perimetre}. "
                 f"Cette tache n'autorise que {sorted(autorisees)}"
@@ -320,6 +326,49 @@ class SqlToolPack(BasePack):
             return Refus(f"requete rejetee par duckdb (EXPLAIN) : {erreur}")
 
         return Ok(args={"sql": sql})
+
+    def _tables_lues(self, sql: str) -> set[str]:
+        """Les tables et fonctions que la requete lit, d'apres duckdb lui-meme.
+
+        Une expression reguliere ne voit ni `FROM a, b`, ni `FROM "b"`, ni
+        `FROM 'fichier.csv'`. L'arbre de la requete, si.
+        """
+        import json
+
+        with self.connect() as con:
+            arbre = json.loads(con.execute("SELECT json_serialize_sql(?)", [sql]).fetchone()[0])
+            presentes = {
+                str(t).lower()
+                for (t,) in con.execute("SELECT table_name FROM information_schema.tables").fetchall()
+            }
+        if arbre.get("error"):  # erreur de syntaxe : EXPLAIN la dira mieux, ou forme non lisible
+            return set() if self.explain(sql) else {"(requete que duckdb ne sait pas detailler)"}
+
+        lues: set[str] = set()
+        ctes: set[str] = set()
+
+        def parcourir(noeud: Any) -> None:
+            if isinstance(noeud, list):
+                for element in noeud:
+                    parcourir(element)
+                return
+            if not isinstance(noeud, dict):
+                return
+            if noeud.get("type") == "BASE_TABLE":
+                parties = (noeud.get("catalog_name"), noeud.get("schema_name"), noeud["table_name"])
+                lues.add(".".join(p for p in parties if p).lower())
+            if noeud.get("type") == "TABLE_FUNCTION":
+                nom = str((noeud.get("function") or {}).get("function_name", "?")).lower()
+                if nom not in _FONCTIONS_TABLES_SURES:
+                    lues.add(f"{nom}()")
+            if "cte_map" in noeud:
+                ctes.update(str(e["key"]).lower() for e in noeud["cte_map"].get("map", []))
+            for valeur in noeud.values():
+                parcourir(valeur)
+
+        parcourir(arbre)
+        # une CTE qui prend le nom d'une vraie table pourrait la lire : elle ne l'exempte pas
+        return lues - (ctes - presentes)
 
     def _controler_le_grain(self, sql: str) -> Refus | None:
         """Une table de faits jointe sans agregation prealable duplique sa mesure.
@@ -372,7 +421,10 @@ class SqlToolPack(BasePack):
 
         if not self.database.is_file():
             raise FileNotFoundError(f"base introuvable : {self.database}")
-        return duckdb.connect(str(self.database), read_only=self.cfg.read_only)
+        con = duckdb.connect(str(self.database), read_only=self.cfg.read_only)
+        # `FROM 'fichier.csv'` lit le disque sans aucune fonction : la base s'y refuse
+        con.execute("SET enable_external_access = false")
+        return con
 
     def call(self, name: str, args: dict[str, Any]) -> ToolResult:
         try:
@@ -418,7 +470,13 @@ class SqlToolPack(BasePack):
         self.tables_produites.append(table)
 
         rendu = [" | ".join(colonnes), "-|-".join("-" * len(c) for c in colonnes)]
-        rendu += [" | ".join("NULL" if v is None else str(v) for v in ligne) for ligne in lignes]
+        rendu += [
+            " | ".join(
+                "NULL" if v is None else self.fiable(str(v), f"ligne {n}, colonne {nom}")
+                for nom, v in zip(colonnes, ligne)
+            )
+            for n, ligne in enumerate(lignes, 1)
+        ]
         corps = "\n".join(rendu) if colonnes else "(aucune colonne)"
         if len(lignes) >= self.cfg.max_rows:
             corps += f"\n... tronque a {self.cfg.max_rows} lignes"

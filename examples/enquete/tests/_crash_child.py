@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from engine.config import Config, FilesPackConfig, ToolpackConfig  # noqa: E402
+from engine.config import Config, FilesPackConfig, ProtectionsConfig, ToolpackConfig  # noqa: E402
 from engine.loop import run  # noqa: E402
 from engine.plan import PlanStore  # noqa: E402
 from engine.providers import FakeProvider  # noqa: E402
@@ -29,7 +29,8 @@ if mode == "commits":
         tid = f"t{(i % 20) + 1}"
         store.commit(TaskResult(task_id=tid, status="done", insight=f"insight {i}"))
 else:
-    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=corpus)))
+    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=corpus)),
+                 protections=ProtectionsConfig(sources=False))
     cfg.root = Path(corpus).parent
 
     def handler(system, user, schema, n):

@@ -55,6 +55,7 @@ def projet(tmp_path: Path, corpus: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     """Un projet complet : config.yml pointant sur le corpus de test."""
     (tmp_path / "config.yml").write_text(
         "paths:\n  investigations: ./investigations\n"
+        "protections:\n  sources: false\n"  # voir test_consignes_cachees.py
         "toolpack:\n  default: files\n"
         f"  files:\n    root: {corpus}\n",
         encoding="utf-8",

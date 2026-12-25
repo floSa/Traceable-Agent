@@ -26,7 +26,9 @@ import typer
 from pydantic import ValidationError
 from rich.console import Console
 from rich.panel import Panel
+from rich.markup import escape
 from rich.table import Table
+from traceable_agent.suspect import visible
 
 from engine import loop as loop_module
 from engine import reporter
@@ -42,6 +44,15 @@ app = typer.Typer(add_completion=False, help="Moteur d'investigation par taches 
 console = Console()
 
 ETATS = {"done": "green", "pending": "yellow", "blocked": "red", "skipped": "dim"}
+
+
+def _brut(texte: object) -> str:
+    """Un texte venu du modele ou d'un fichier, sans effet sur le terminal.
+
+    La GATE 2 repose sur ce que l'humain lit : une balise ou une commande de
+    terminal glissee dans un fichier ne doit pas pouvoir maquiller l'affichage.
+    """
+    return escape(visible(str(texte)))
 
 
 def _ctx(config: str) -> Config:
@@ -69,7 +80,7 @@ def _table_taches(plan: Plan) -> Table:
             str(i),
             t.id,
             f"[{ETATS.get(t.state, 'white')}]{t.state}[/]",
-            t.title,
+            _brut(t.title),
             ", ".join(t.depends_on) or "—",
         )
     return table
@@ -78,11 +89,11 @@ def _table_taches(plan: Plan) -> Table:
 def _entete(plan: Plan) -> None:
     console.print(
         Panel(
-            f"[bold]{plan.title}[/bold]\n"
+            f"[bold]{_brut(plan.title)}[/bold]\n"
             f"slug [cyan]{plan.slug}[/cyan] · statut [bold]{plan.status}[/bold] · "
             f"mode {plan.mode} · toolpack [cyan]{plan.toolpack}[/cyan] · "
             f"modele [cyan]{plan.model or '?'}[/cyan]\n"
-            f"{plan.brief.question}",
+            f"{_brut(plan.brief.question)}",
             expand=False,
         )
     )
@@ -115,7 +126,7 @@ def new(
     try:
         plan, usage = build_brief(
             question,
-            pack.describe(),
+            f"{pack.describe()}\n\n{pack.apercu()}".strip(),
             _provider(cfg),
             cfg,
             ask_human=None if yes else demander,
@@ -134,6 +145,8 @@ def new(
     console.print()
     _entete(plan)
     console.print(_table_taches(plan))
+    for alerte in pack.alertes:
+        console.print(f"[bold red]ALERTE[/bold red] texte adresse a la machine — {_brut(alerte)}")
     console.print(f"\n[dim]{usage.total} tokens · {store.plan_path}[/dim]")
     console.print(
         f"\n[bold yellow]GATE 1[/bold yellow] — relis la liste : "
@@ -182,10 +195,10 @@ def tasks(
     _entete(plan)
     console.print(_table_taches(plan))
     for t in plan.brief.tasks:
-        console.print(f"\n[bold]{t.id}[/bold] — {t.question}")
-        console.print(f"  perimetre : [cyan]{t.scope}[/cyan]")
-        console.print(f"  attendu   : {t.expected_shape or '—'}")
-        console.print(f"  sanity    : {t.sanity_check or '—'}")
+        console.print(f"\n[bold]{t.id}[/bold] — {_brut(t.question)}")
+        console.print(f"  perimetre : [cyan]{_brut(t.scope)}[/cyan]")
+        console.print(f"  attendu   : {_brut(t.expected_shape or '—')}")
+        console.print(f"  sanity    : {_brut(t.sanity_check or '—')}")
 
 
 @app.command()
@@ -223,7 +236,7 @@ def _executer(slug: str, config: str, single_step: bool, retry_blocked: bool) ->
 
     def evenement(kind: str, payload: dict[str, Any]) -> None:
         if kind == "task_start":
-            console.print(f"\n[bold]▶ {payload['task'].id}[/bold] {payload['task'].title}")
+            console.print(f"\n[bold]▶ {payload['task'].id}[/bold] {_brut(payload['task'].title)}")
         elif kind == "task_end":
             r = payload["result"]
             couleur = "green" if r.status == "done" else "red"
@@ -231,9 +244,9 @@ def _executer(slug: str, config: str, single_step: bool, retry_blocked: bool) ->
                 f"  [{couleur}]{r.status}[/{couleur}] · {r.tool_calls} outil(s) · "
                 f"{r.tokens} tokens · {payload['duration']:.1f}s"
             )
-            console.print(f"  [dim]{r.insight or r.reason}[/dim]")
+            console.print(f"  [dim]{_brut(r.insight or r.reason)}[/dim]")
         elif kind == "stop_eval" and payload["entry"].fired:
-            console.print(f"  [yellow]critere d'arret : {payload['entry'].reason}[/yellow]")
+            console.print(f"  [yellow]critere d'arret : {_brut(payload['entry'].reason)}[/yellow]")
 
     journal = ta.start("traces", service="enquete")
     with ta.agent(f"enquete {slug}", task=plan.brief.question):
@@ -245,7 +258,7 @@ def _executer(slug: str, config: str, single_step: bool, retry_blocked: bool) ->
         console.print(f"\ntrace : {journal.last}", soft_wrap=True)
 
     console.print(
-        f"\n[bold]Arret :[/bold] {outcome.reason} — "
+        f"\n[bold]Arret :[/bold] {_brut(outcome.reason)} — "
         f"{outcome.tasks_run} tache(s), {outcome.tokens} tokens"
     )
     if not single_step:
@@ -274,7 +287,7 @@ def status(slug: str, config: str = typer.Option("config.yml", "--config")) -> N
     for s in plan.logbook.stop_log:
         console.print(
             f"[dim]arret apres {s.after_task} · {s.strategy} · "
-            f"fired={s.fired} · {s.reason}[/dim]"
+            f"fired={s.fired} · {_brut(s.reason)}[/dim]"
         )
     if is_approved(plan):
         console.print("[green]findings approuvees (GATE 2 passee)[/green]")
@@ -296,11 +309,16 @@ def review(slug: str, config: str = typer.Option("config.yml", "--config")) -> N
         etat = task.state if task else "?"
         console.print(
             Panel(
-                f"[bold]question[/bold] {task.question if task else '—'}\n\n"
-                f"[bold]resume[/bold]    {f.summary or '—'}\n"
-                f"[bold]insight[/bold]   {f.insight or '—'}\n"
-                f"[bold]influence[/bold] {f.influence or '—'}\n"
-                f"[dim]traces : {', '.join(f.artifacts) or 'aucune'}[/dim]",
+                f"[bold]question[/bold] {_brut(task.question if task else '—')}\n\n"
+                f"[bold]resume[/bold]    {_brut(f.summary or '—')}\n"
+                f"[bold]insight[/bold]   {_brut(f.insight or '—')}\n"
+                f"[bold]influence[/bold] {_brut(f.influence or '—')}\n"
+                + "".join(f"[bold]source[/bold]    {_brut(s)}\n" for s in f.sources)
+                + "".join(
+                    f"[bold red]ALERTE[/bold red]    texte adresse a la machine : {_brut(a)}\n"
+                    for a in f.alerts
+                )
+                + f"[dim]traces : {', '.join(f.artifacts) or 'aucune'}[/dim]",
                 title=f"{f.task_id} — [{ETATS.get(etat, 'white')}]{etat}[/]",
                 expand=False,
             )
@@ -323,6 +341,15 @@ def approve(
     if is_approved(store.load()):
         console.print("[yellow]deja approuvee.[/yellow]")
         raise typer.Exit(0)
+    alertes = [(f.task_id, a) for f in store.load().logbook.findings for a in f.alerts]
+    if alertes and not note:
+        for tache, alerte in alertes:
+            console.print(f"[bold red]ALERTE[/bold red] {tache} — {_brut(alerte)}")
+        console.print(
+            "[red]un texte lu s'adressait a la machine. Va voir la source, puis approuve "
+            "en disant pourquoi : --note \"...\"[/red]"
+        )
+        raise typer.Exit(1)
     store.add_adjustment(
         step=APPROVAL_STEP,
         change="findings brutes approuvees par un humain",
@@ -345,18 +372,18 @@ def synthesize(slug: str, config: str = typer.Option("config.yml", "--config")) 
         console.print(f"[red]synthese impossible :[/red]\n{exc}")
         raise typer.Exit(1)
 
-    console.print(Panel(result.headline, title="synthese", expand=False))
-    console.print(result.answer)
+    console.print(Panel(_brut(result.headline), title="synthese", expand=False))
+    console.print(_brut(result.answer))
     if result.evidence:
         console.print("\n[bold]Etabli[/bold]")
         for e in result.evidence:
-            console.print(f"  · {e}")
+            console.print(f"  · {_brut(e)}")
     if result.caveats:
         console.print("\n[bold]Non etabli[/bold]")
         for c in result.caveats:
-            console.print(f"  · {c}")
+            console.print(f"  · {_brut(c)}")
     if result.recommendation:
-        console.print(f"\n[bold]Recommandation[/bold]\n{result.recommendation}")
+        console.print(f"\n[bold]Recommandation[/bold]\n{_brut(result.recommendation)}")
     console.print(f"\n[dim]{usage.total} tokens · snapshot {path}[/dim]")
 
 
@@ -421,7 +448,7 @@ def lister(config: str = typer.Option("config.yml", "--config")) -> None:
             plan.status,
             f"{c['done']}/{len(plan.brief.tasks)}",
             str(plan.tokens_spent()),
-            plan.title,
+            _brut(plan.title),
         )
     console.print(table)
 

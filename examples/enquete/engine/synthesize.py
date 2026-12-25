@@ -117,6 +117,13 @@ def synthesize(store: PlanStore, cfg: Config, provider: BaseProvider) -> tuple[S
     result, usage = provider.complete(SYSTEM, build_prompt(plan), Synthesis, cfg.synthesis.max_tokens)
     assert isinstance(result, Synthesis)
 
+    # Ajoute par le code : un texte lu ne peut pas demander au modele de le taire.
+    result.caveats += [
+        f"{f.task_id} : un texte lu s'adressait a la machine ({a})"
+        for f in plan.logbook.findings
+        for a in f.alerts
+    ]
+
     path = snapshot_path(store, "synthesis.json")
     payload = {
         "slug": plan.slug,

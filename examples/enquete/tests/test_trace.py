@@ -6,7 +6,7 @@ import traceable_agent as ta
 from traceable_agent.diagnose import diagnose
 from traceable_agent.reader import load
 
-from engine.config import Config, FilesPackConfig, LLMConfig, ToolpackConfig
+from engine.config import Config, FilesPackConfig, LLMConfig, ProtectionsConfig, ToolpackConfig
 from engine.loop import run
 from engine.providers import FakeProvider, OpenAICompatibleProvider, ProviderError
 from engine.schemas import AgentStep
@@ -20,7 +20,8 @@ FIN = {"action": "final_answer", "summary": "vu", "insight": "vu", "influence": 
 
 
 def test_refus_repetition_et_reponse_rejetee(store, corpus, tmp_path):
-    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))))
+    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))),
+                 protections=ProtectionsConfig(sources=False))
     cfg.root = tmp_path
     lire = appel("read", path="notes/a.md")
     ta.start(tmp_path / "traces")
@@ -42,7 +43,8 @@ def test_refus_repetition_et_reponse_rejetee(store, corpus, tmp_path):
 
 def test_recherche_sans_resultat(store, corpus, tmp_path):
     """Vu en vrai : cinq recherches vides, puis « aucune trace », alors que le corpus en parlait."""
-    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))))
+    cfg = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))),
+                 protections=ProtectionsConfig(sources=False))
     cfg.root = tmp_path
     ta.start(tmp_path / "traces")
     with ta.agent("enquete"):

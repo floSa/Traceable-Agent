@@ -110,6 +110,12 @@
       <p><strong>Insight.</strong> {{ f.insight or "—" }}</p>
       <p><strong>Resume.</strong> {{ f.summary or "—" }}</p>
       <p><strong>Influence.</strong> {{ f.influence or "—" }}</p>
+      {% if f.sources %}
+      <ul>{% for s in f.sources %}<li><code>{{ s }}</code></li>{% endfor %}</ul>
+      {% endif %}
+      {% for a in f.alerts %}
+      <p class="blocked"><strong>Alerte.</strong> Un texte lu s'adressait a la machine : {{ a }}</p>
+      {% endfor %}
       {% if f.artifacts %}
       <p class="muted">Traces auditables :
         {% for a in f.artifacts %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}

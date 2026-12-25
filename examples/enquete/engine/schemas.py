@@ -172,6 +172,10 @@ class Finding(Strict):
     influence: str = ""
     artifacts: list[str] = Field(default_factory=list)
     checks: list[CheckOutcome] = Field(default_factory=list)
+    # « fichier:ligne | texte » : le texte est recopie par le code, pas par le modele
+    sources: list[str] = Field(default_factory=list)
+    # passages lus qui s'adressaient a la machine. L'humain de la GATE 2 doit les voir
+    alerts: list[str] = Field(default_factory=list)
     # TROU 5 — artefacts visuels : hors perimetre du POC.
     # Le champ existe dans le schema et reste null. Voir README > Extensions.
     chart: str | None = None
@@ -310,6 +314,11 @@ class AgentStep(Strict):
     summary: str | None = None
     insight: str | None = None
     influence: str | None = None
+    sources: list[str] = Field(
+        default_factory=list,
+        description="Pour final_answer : les lignes lues qui prouvent la reponse, "
+        "au format 'chemin/fichier.md:12'.",
+    )
 
     @model_validator(mode="after")
     def _coherent(self) -> AgentStep:
@@ -345,6 +354,8 @@ class TaskResult(Strict):
     tokens: int = 0
     tool_calls: int = 0
     checks: list[CheckOutcome] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+    alerts: list[str] = Field(default_factory=list)
 
     def to_finding(self) -> Finding:
         return Finding(
@@ -354,6 +365,8 @@ class TaskResult(Strict):
             influence=self.influence,
             artifacts=list(self.artifacts),
             checks=list(self.checks),
+            sources=list(self.sources),
+            alerts=list(self.alerts),
             chart=None,
         )
 

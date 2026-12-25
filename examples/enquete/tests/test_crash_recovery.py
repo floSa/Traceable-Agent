@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from conftest import make_plan
 
-from engine.config import Config, FilesPackConfig, ToolpackConfig
+from engine.config import Config, FilesPackConfig, ProtectionsConfig, ToolpackConfig
 from engine.loop import run
 from engine.plan import PlanStore
 from engine.providers import FakeProvider
@@ -45,7 +45,8 @@ def attendre(predicat, timeout: float = 40.0, pas: float = 0.02):
 
 
 def cfg_for(corpus: Path) -> Config:
-    c = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))))
+    c = Config(toolpack=ToolpackConfig(files=FilesPackConfig(root=str(corpus))),
+                 protections=ProtectionsConfig(sources=False))
     c.root = corpus.parent
     return c
 

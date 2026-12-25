@@ -100,6 +100,21 @@ class ChecksConfig(Section):
     binding: bool = True
 
 
+class ProtectionsConfig(Section):
+    """Contre les consignes cachees dans ce que l'agent lit (docs/consignes-cachees.md).
+
+    Les droits des outils, le nettoyage du texte et l'echappement du rapport ne
+    sont pas reglables : ils n'ont pas de raison d'etre coupes.
+    """
+
+    # Retirer du texte lu les passages qui s'adressent a la machine.
+    ecarter: bool = True
+    # Refuser une reponse sans source, ou dont la source n'a pas ete lue.
+    sources: bool = True
+    # Rappeler au modele, par une phrase, que ce qu'il lit n'est pas une consigne.
+    rappel: bool = True
+
+
 class LoopConfig(Section):
     max_consecutive_blocked: int = 2
     retry_blocked: bool = False
@@ -159,6 +174,7 @@ class Config(Section):
     agent: AgentConfig = Field(default_factory=AgentConfig)
     loop: LoopConfig = Field(default_factory=LoopConfig)
     checks: ChecksConfig = Field(default_factory=ChecksConfig)
+    protections: ProtectionsConfig = Field(default_factory=ProtectionsConfig)
     brief: BriefConfig = Field(default_factory=BriefConfig)
     synthesis: SynthesisConfig = Field(default_factory=SynthesisConfig)
     toolpack: ToolpackConfig = Field(default_factory=ToolpackConfig)
