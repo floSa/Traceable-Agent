@@ -31,7 +31,7 @@ def make_plan(n_tasks: int = 3, chain: bool = False, **kw) -> Plan:
         toolpack="files",
         model="fake",
         brief=Brief(
-            owner="florian",
+            owner="testeur",
             question="Que dit le corpus ?",
             decision_frame=DecisionFrame(
                 decision="continuer ou non",

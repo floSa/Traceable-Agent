@@ -11,7 +11,8 @@ dans n'importe quel moteur SQL. Conçu pour servir de terrain de jeu à un **age
 text-to-SQL** : jointures non triviales, signaux métier réels, et un jeu de
 questions dont on connaît les réponses.
 
-> ⚠️ **Données 100 % synthétiques.** Aucune donnée réelle d'enseigne. Les
+> ⚠️ **Données 100 % synthétiques.** Aucune donnée réelle d'enseigne,
+> et « Zoolinette » est un nom inventé. Les
 > montants n'ont aucune valeur métier : ils démontrent une mécanique.
 > Seule exception : `weather` contient de la vraie météo historique (Open-Meteo).
 

@@ -307,7 +307,7 @@ est visible dans [`config.yml`](config.yml)**, jamais enfoui dans le code.
 | `loop` | `retry_blocked` | `false` | Rejouer les tâches bloquées |
 | `toolpack` | `default` | `files` | Pack utilisé par `inv new` sans `--toolpack` |
 | `toolpack.files` | `root` | `./corpus` | Racine du corpus investigué |
-| `toolpack.sql` | `dictionary` | `./data/maxizoo_dictionnaire.md` | Le sens des données et les ordres de grandeur, injectés **avant** la question |
+| `toolpack.sql` | `dictionary` | `./data/zoolinette_dictionnaire.md` | Le sens des données et les ordres de grandeur, injectés **avant** la question |
 | `toolpack.sql` | `default_limit` | `1000` | `LIMIT` injecté si la requête n'en a pas |
 
 ## Commandes
@@ -447,7 +447,7 @@ examples/enquete/
 │       └── results/        # snapshots datés immuables
 ├── corpus/                 # le corpus de démonstration
 ├── docs/                   # CADRAGE (pourquoi), ARCHITECTURE (comment), EVALUATION (mesure)
-├── data/                   # base et export Maxizoo — gitignoré, ~236 Mo
+├── data/                   # base et export Zoolinette — gitignoré, ~236 Mo
 ├── tests/
 ├── config.yml              # les six paramètres explicites
 └── .env.example

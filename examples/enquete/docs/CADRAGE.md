@@ -203,7 +203,7 @@ verts avant de passer à la suivante.
 5. `synthesize.py` + `reporter.py` + `cli.py`
 6. `toolpacks/sql.py` **en dernier**, pour prouver qu'il se branche sans toucher au moteur
 
-### Fait depuis (branche `investigation-maxizoo`)
+### Fait depuis
 
 Le pack `sql` a été confronté à un vrai LLM sur une vraie base — ce qui était le point 2
 de la suite envisagée. Trois étapes livrées et testées :

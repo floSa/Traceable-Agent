@@ -1,4 +1,4 @@
-"""Lecture des 13 questions de reference de l'export Maxizoo.
+"""Lecture des 13 questions de reference de l'export Zoolinette.
 
 Le fichier `questions_reference.md` est versionne dans `data/export/`, avec la
 base et le dictionnaire. Le projet d'origine faisait le choix inverse — « une

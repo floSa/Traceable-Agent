@@ -518,6 +518,6 @@ tâche limite l'exposition mais ne l'annule pas.
 | Passage à l'échelle | Réécriture complète du plan à chaque commit | Convient jusqu'à quelques dizaines de tâches |
 | Artefacts visuels | Champ `chart` présent, toujours `null` | Voir [CADRAGE.md](CADRAGE.md#6-décisions) — le point dur est de décider qui produit le graphique |
 | Injection de prompt | Le contenu du corpus est supposé de confiance | Assainir ou encadrer les résultats d'outils si le corpus devient non maîtrisé |
-| Couverture des contrôles | Les bornes `magnitude` ne valent que ce que le dictionnaire documente — **5 questions sur 13** sur la base Maxizoo | Enrichir le dictionnaire ; c'est l'action la moins chère |
+| Couverture des contrôles | Les bornes `magnitude` ne valent que ce que le dictionnaire documente — **5 questions sur 13** sur la base Zoolinette | Enrichir le dictionnaire ; c'est l'action la moins chère |
 | Mode de défaillance visé | `magnitude` protège contre « le chiffre est aberrant ». Mesuré : le mode dominant est « **la grandeur demandée est absente** » | Brancher `columns` / `row_count`, dérivables sans connaître la réponse |
 | Contrôle de grain | Analyse de forme au niveau regex : reconnaît la forme naïve, pas une réécriture équivalente | Le traiter comme un fil-piège, pas comme une garantie |
