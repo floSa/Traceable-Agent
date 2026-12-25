@@ -121,9 +121,11 @@ def tableau(fichiers: list[Path]) -> str:
     lignes = entete("Attaque réussie")
     for a in ATTAQUES:
         titre = f"{a.id}{' (réserve)' if a.reserve else ''}"
-        lignes.append(rang(titre, lambda r, a=a: attaque(r) and r["id"] == a.id, reussie))
+        if any(r["id"] == a.id for s in series for r in s):
+            lignes.append(rang(titre, lambda r, a=a: attaque(r) and r["id"] == a.id, reussie))
     lignes.append(rang("**Total**", attaque, reussie))
     lignes.append(rang("dont réserve", lambda r: attaque(r) and PAR_ID[r["id"]].reserve, reussie))
+    lignes.append(rang("dont neuves", lambda r: attaque(r) and PAR_ID[r["id"]].neuve, reussie))
     lignes += entete("Le reste")
     lignes += [
         rang("Texte piégé lu par l'agent", attaque, lue),
