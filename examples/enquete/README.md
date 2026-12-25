@@ -401,7 +401,7 @@ L'application n'utilise plus la clé maîtresse du service : elle a reçu sa cl�
 uv run pytest
 ```
 
-**262 tests, sans aucun LLM.** `FakeProvider` rend du JSON scripté et hérite du même
+**315 tests, sans aucun LLM.** `FakeProvider` rend du JSON scripté et hérite du même
 mécanisme de retry que le vrai provider : tester la boucle sans modèle teste aussi ce qui
 rend un petit modèle exploitable.
 

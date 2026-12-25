@@ -163,7 +163,7 @@ uv sync
 uv run pytest
 ```
 
-**93 tests, sans modèle ni réseau extérieur.** Chaque panne provoquée doit donner le bon signal à la bonne étape, et rien d'autre. Une réponse fausse mais bien formée a son test aussi : il vérifie qu'aucun signal ne sort, pour que la limite reste écrite.
+**112 tests, sans modèle ni réseau extérieur.** Chaque panne provoquée doit donner le bon signal à la bonne étape, et rien d'autre. Une réponse fausse mais bien formée a son test aussi : il vérifie qu'aucun signal ne sort, pour que la limite reste écrite.
 
 Le [moteur d'enquête](../examples/enquete/README.md) a sa propre suite, à lancer depuis son dossier.
 

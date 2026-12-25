@@ -231,7 +231,7 @@ Détail et réserves : [EVALUATION.md](EVALUATION.md).
 
 ## 8. Stratégie de tests
 
-**254 tests, aucun appel de modèle.** `FakeProvider` rend du JSON scripté et hérite du
+**315 tests, aucun appel de modèle.** `FakeProvider` rend du JSON scripté et hérite du
 même mécanisme de retry que le vrai provider : tester la boucle sans LLM teste aussi ce
 qui rend un petit modèle exploitable.
 
@@ -241,6 +241,8 @@ qui rend un petit modèle exploitable.
 | [`test_providers.py`](../tests/test_providers.py) | 21 | Extraction de JSON bavard, retry à feedback, bascule `json_schema` → prompt, comptage du raisonnement |
 | [`test_toolpack_files.py`](../tests/test_toolpack_files.py) | 30 | Refus hors périmètre, traversée de répertoire, symlinks, troncature, traces rejouables |
 | [`test_toolpack_sql.py`](../tests/test_toolpack_sql.py) | 27 | Lecture seule, tables déclarées, `EXPLAIN`, `LIMIT` injecté, **et l'absence de duckdb sur le pack `files`** |
+| [`test_consignes_cachees.py`](../tests/test_consignes_cachees.py) | 50 | Droits, sources vérifiées, passages écartés, alerte à la GATE 2, et le jugement du banc d'attaques |
+| [`test_trace.py`](../tests/test_trace.py) | 3 | Refus, recherche vide et réponse coupée se voient dans la trace |
 | [`test_context.py`](../tests/test_context.py) | 11 | Le logbook complet ne fuite jamais ; la fonction est pure |
 | [`test_agent.py`](../tests/test_agent.py) | 13 | Boucle d'outils bornée, refus non exécuté, `blocked` sans crash, anti-boucle |
 | [`test_loop.py`](../tests/test_loop.py) | 18 | Circuit breaker, arrêts, reprise, **et l'absence d'appel LLM vérifiée sur l'AST** |
@@ -248,9 +250,9 @@ qui rend un petit modèle exploitable.
 | [`test_cli.py`](../tests/test_cli.py) | 12 | Parcours complet, gates non contournables |
 | [`test_crash_recovery.py`](../tests/test_crash_recovery.py) | 5 | `SIGKILL` sur un vrai sous-process, reprise au bon endroit |
 | [`test_checks_values.py`](../tests/test_checks_values.py) | 28 | Le vérificateur chiffré, et surtout ce qu'il doit **rejeter** |
-| [`test_reference_questions.py`](../tests/test_reference_questions.py) | 19 | Lecture des 13 questions, refus bruyants, choix des valeurs de contrôle |
+| [`test_reference_questions.py`](../tests/test_reference_questions.py) | 22 | Lecture des 13 questions, refus bruyants, choix des valeurs de contrôle |
 | [`test_toolpack_sql_grain.py`](../tests/test_toolpack_sql_grain.py) | 17 | Dictionnaire, grain, agrégation préalable — et le refus d'une requête correcte |
-| [`test_q5_grain.py`](../tests/test_q5_grain.py) | 19 | La thèse entière : le chiffre faux n'atteint ni le plan, ni les dépendantes, ni la synthèse |
+| [`test_q5_grain.py`](../tests/test_q5_grain.py) | 24 | La thèse entière : le chiffre faux n'atteint ni le plan, ni les dépendantes, ni la synthèse |
 
 Trois tests méritent d'être signalés parce qu'ils vérifient une **propriété de
 conception**, pas un comportement :
