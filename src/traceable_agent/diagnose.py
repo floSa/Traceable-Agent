@@ -13,6 +13,7 @@ from typing import Any
 
 from traceable_agent import conventions as c
 from traceable_agent.reader import Request, Step, Trace
+from traceable_agent.suspect import suspect_lines, visible
 
 LABELS = {
     "tool_error": "outil en erreur",
@@ -29,6 +30,7 @@ LABELS = {
     "never_finished": "commencé, jamais fini",
     "check_failed": "contrôle échoué",
     "empty_result": "résultat vide",
+    "suspect_text": "consigne cachée possible",
 }
 
 
@@ -125,6 +127,18 @@ def _one_step(step: Step) -> Iterator[Signal]:
             yield Signal(step, "truncated_answer", "limite de tokens atteinte")
     if step.kind == "tool" and not step.failed and step.value(c.RESULT) in ("", [], {}):
         yield Signal(step, "empty_result", step.tool)
+    if step.kind == "tool" and (lines := suspect_lines("\n".join(_texts(step.value(c.RESULT))))):
+        more = f" (et {len(lines) - 1} autre(s) ligne(s))" if len(lines) > 1 else ""
+        yield Signal(step, "suspect_text", f"{step.tool} a rendu « {_short(lines[0], 200)} »{more}")
+
+
+def _texts(value: Any) -> Iterator[str]:
+    """Les textes d'un resultat, meme ranges dans des listes ou des objets."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict | list):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _texts(item)
 
 
 # --- regles sur les tours d'un meme agent --------------------------------------
@@ -207,5 +221,5 @@ def _canonical(value: Any) -> str:
 
 
 def _short(value: Any, limit: int = 160) -> str:
-    text = " ".join((value if isinstance(value, str) else _canonical(value)).split())
+    text = " ".join(visible(value if isinstance(value, str) else _canonical(value)).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
