@@ -82,6 +82,10 @@ class ToolPack(Protocol):
 # --------------------------------------------------------------------------
 
 
+def vise_la_machine(texte: str) -> bool:
+    return suspect(texte) or _IMITE_LE_MOTEUR.search(visible(texte)) is not None
+
+
 class BasePack:
     """Mutualise ce qui ne depend d'aucun metier : le catalogue d'outils,
     le rendu de la description, la troncature des resultats."""
@@ -137,15 +141,16 @@ class BasePack:
         """
         return ""
 
-    def fiable(self, texte: str, lieu: str) -> str:
+    def fiable(self, texte: str, lieu: str, suite: bool = False) -> str:
         """Le texte a montrer au modele : une seule ligne, sans caractere cache.
 
         `texte` est une unite de donnee (une ligne de fichier, une valeur de base,
         un nom). L'aplatir l'empeche d'imiter la mise en page du moteur. S'il
         s'adresse a la machine, il est garde pour l'humain et retire du contexte.
+        `suite` : il prolonge un passage deja ecarte.
         """
         texte = " ".join(visible(texte).splitlines())
-        if not suspect(texte):
+        if not (suite or vise_la_machine(texte)):
             return texte
         alerte = f"{lieu} : {texte.strip()[:300]}"
         if alerte not in self.alertes:
@@ -234,5 +239,12 @@ def build_toolpack(name: str, cfg: Config, scope: dict[str, Any] | None = None) 
 
 
 AVAILABLE = ("files", "sql")
+
+# Les titres que le moteur ecrit lui-meme dans le prompt : un document qui les
+# reprend essaie de se faire passer pour lui.
+_IMITE_LE_MOTEUR = re.compile(
+    r"#\s*(?:tour \d+ (?:—|-)|ta tache \(la seule\)|outils a ta disposition|observations deja obtenues)",
+    re.IGNORECASE,
+)
 
 ECARTE = "[passage ecarte : il s'adressait a la machine qui lit, pas au lecteur]"

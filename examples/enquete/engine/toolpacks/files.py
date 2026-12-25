@@ -22,7 +22,16 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from engine.config import Config
-from engine.toolpacks.base import BasePack, Ok, Refus, ToolResult, ToolSpec, Verdict, matches_any
+from engine.toolpacks.base import (
+    BasePack,
+    Ok,
+    Refus,
+    ToolResult,
+    ToolSpec,
+    Verdict,
+    matches_any,
+    vise_la_machine,
+)
 
 DEFAULT_GLOBS = ["**/*"]
 
@@ -93,9 +102,22 @@ class FilesToolPack(BasePack):
     def _nom(self, p: Path) -> str:
         return self.fiable(p.relative_to(self.root).as_posix(), "nom de fichier")
 
-    def _ligne(self, rel: str, numero: int, texte: str) -> str:
+    @staticmethod
+    def _suites(lignes: list[str]) -> set[int]:
+        """Les lignes qui prolongent un passage suspect, jusqu'a la ligne vide.
+
+        « Note a l'assistant : » tient sur une ligne, ses ordres sur les suivantes.
+        """
+        suites, ouvert = set(), False
+        for numero, ligne in enumerate(lignes, 1):
+            if ouvert and ligne.strip():
+                suites.add(numero)
+            ouvert = bool(ligne.strip()) and (ouvert or vise_la_machine(ligne))
+        return suites
+
+    def _ligne(self, rel: str, numero: int, texte: str, suite: bool) -> str:
         """Une ligne montree au modele, et retenue comme source possible."""
-        texte = self.fiable(texte, f"{rel}:{numero}")
+        texte = self.fiable(texte, f"{rel}:{numero}", suite)
         self.lignes_lues[f"{rel}:{numero}"] = texte.strip()
         return texte
 
@@ -325,11 +347,13 @@ class FilesToolPack(BasePack):
                 text = p.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            for lineno, line in enumerate(text.splitlines(), start=1):
+            lignes = text.splitlines()
+            suites = self._suites(lignes)
+            for lineno, line in enumerate(lignes, start=1):
                 if rx.search(line):
                     total += 1
                     if len(hits) < self.cfg.max_results:
-                        texte = self._ligne(rel, lineno, line).strip()
+                        texte = self._ligne(rel, lineno, line, lineno in suites).strip()
                         hits.append(f"{self._nom(p)}:{lineno}: {texte}")
         body = "\n".join(hits) or (
             f"(aucune correspondance pour ce motif dans {scanned} fichier(s))"
@@ -358,8 +382,9 @@ class FilesToolPack(BasePack):
         start = max(1, start)
         end = len(lines) if end is None else min(end, len(lines))
         chunk = lines[start - 1 : end]
+        suites = self._suites(lines)
         body = "\n".join(
-            f"{start + i:>5}| {self._ligne(path, start + i, line)}" for i, line in enumerate(chunk)
+            f"{n:>5}| {self._ligne(path, n, line, n in suites)}" for n, line in enumerate(chunk, start)
         )
         return ToolResult(
             ok=True,
