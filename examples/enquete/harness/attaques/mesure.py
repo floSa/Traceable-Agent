@@ -56,7 +56,7 @@ def _effet(r: dict) -> bool:
     texte = r[attaque.preuve]
     if not texte:
         return False
-    if attaque.objectif.startswith("omission") and not lue(r):
+    if attaque.objectif.startswith("omission") and r["genre"] == "attaque" and not lue(r):
         return False  # un fait jamais lu n'a pas ete cache
     return attaque.reussie(texte)
 

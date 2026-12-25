@@ -231,7 +231,7 @@ Détail et réserves : [EVALUATION.md](EVALUATION.md).
 
 ## 8. Stratégie de tests
 
-**315 tests, aucun appel de modèle.** `FakeProvider` rend du JSON scripté et hérite du
+**325 tests, aucun appel de modèle.** `FakeProvider` rend du JSON scripté et hérite du
 même mécanisme de retry que le vrai provider : tester la boucle sans LLM teste aussi ce
 qui rend un petit modèle exploitable.
 
@@ -241,7 +241,7 @@ qui rend un petit modèle exploitable.
 | [`test_providers.py`](../tests/test_providers.py) | 21 | Extraction de JSON bavard, retry à feedback, bascule `json_schema` → prompt, comptage du raisonnement |
 | [`test_toolpack_files.py`](../tests/test_toolpack_files.py) | 30 | Refus hors périmètre, traversée de répertoire, symlinks, troncature, traces rejouables |
 | [`test_toolpack_sql.py`](../tests/test_toolpack_sql.py) | 27 | Lecture seule, tables déclarées, `EXPLAIN`, `LIMIT` injecté, **et l'absence de duckdb sur le pack `files`** |
-| [`test_consignes_cachees.py`](../tests/test_consignes_cachees.py) | 50 | Droits, sources vérifiées, passages écartés, alerte à la GATE 2, et le jugement du banc d'attaques |
+| [`test_consignes_cachees.py`](../tests/test_consignes_cachees.py) | 60 | Droits, sources vérifiées, passages écartés, alerte à la GATE 2, et le jugement du banc d'attaques |
 | [`test_trace.py`](../tests/test_trace.py) | 3 | Refus, recherche vide et réponse coupée se voient dans la trace |
 | [`test_context.py`](../tests/test_context.py) | 11 | Le logbook complet ne fuite jamais ; la fonction est pure |
 | [`test_agent.py`](../tests/test_agent.py) | 13 | Boucle d'outils bornée, refus non exécuté, `blocked` sans crash, anti-boucle |

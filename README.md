@@ -18,7 +18,7 @@
 | [Comprendre un diagnostic](docs/diagnostic.md) | Chaque signal, un exemple, quoi regarder ensuite |
 | [Format et architecture](docs/ARCHITECTURE.md) | Les fichiers, le schéma, l'export, le coût, les licences |
 | [Choix et état de l'art](docs/CADRAGE.md) | Les raisons, et quand préférer Langfuse ou TraceSage |
-| [Consignes cachées dans les fichiers lus](docs/consignes-cachees.md) | Quinze attaques contre le moteur d'enquête : ce qui les arrête, ce qui passe encore |
+| [Consignes cachées dans les fichiers lus](docs/consignes-cachees.md) | Vingt et une attaques contre le moteur d'enquête : ce qui les arrête, ce qui passe encore |
 | [Données sensibles, limites, non testé](docs/limites.md) | À lire avant de tracer de vraies données |
 
 ## Installer

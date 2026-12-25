@@ -58,7 +58,7 @@ Cette brique peut aider à tenir un journal. Elle ne rend pas un système confor
 ## 2. Limites
 
 - **Une réponse fausse mais bien écrite ne se voit pas.** Mauvais outil, calcul de tête, outil bogué : rien. Seul un [contrôle métier](brancher.md#9-ajouter-des-contrôles-métier) les attrape.
-- **Une consigne cachée dans un document peut encore tromper l'agent.** Le diagnostic en repère les formes courantes, pas les autres ([mesures](consignes-cachees.md)).
+- **Une consigne cachée dans un document peut encore tromper l'agent.** Sur six attaques neuves, le diagnostic n'en a repéré aucune ([mesures](consignes-cachees.md)).
 - **Un signal n'est pas une cause.** Les règles ne classent pas les signaux par gravité.
 - **Outils demandés dans du texte** : les répétitions et les oublis sont invisibles, sans avertissement ([piège 1](brancher.md#11-pièges-rencontrés)).
 - **Les nœuds LangGraph dessinés à la main** n'apparaissent qu'avec `@ta.step`.
@@ -73,6 +73,7 @@ Cette brique peut aider à tenir un journal. Elle ne rend pas un système confor
 
 - Windows et macOS. Tout a tourné sous Linux.
 - Un autre modèle que Qwen3.5-4B pour les [mesures du diagnostic](diagnostic.md#6-ce-que-le-diagnostic-trouve-et-manque).
+- Les [consignes cachées](consignes-cachees.md) contre un autre modèle, ou écrites par un vrai attaquant. Rien ne dit non plus si un relecteur remarque la ligne piégée qu'on lui montre.
 - Un service en production, avec de nombreux utilisateurs à la fois. Les tests couvrent seulement des exécutions parallèles dans un même processus.
 - L'envoi vers MLflow, Opik, Phoenix ou le collecteur OpenTelemetry officiel. Seul Langfuse 4.83 a été essayé en vrai ; ailleurs, un faux collecteur local.
 - Les autres cadres d'agents : OpenAI Agents SDK, CrewAI, AutoGen, LlamaIndex. Il n'y a pas de branchement prévu pour eux ; reste la [boucle à la main](brancher.md#7-boucle-écrite-à-la-main).
