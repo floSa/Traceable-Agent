@@ -44,6 +44,7 @@ CLI (`inv`), qui appelle un service LLM externe et mutualisé.
 | [`engine/checks/`](../engine/checks/) | La vérification chiffrée et la porte qui bloque | Non |
 | [`engine/toolpacks/`](../engine/toolpacks/) | Le **seul** point de variation métier | Non |
 | [`harness/`](../harness/) | Le banc de mesure (hors moteur) — voir [EVALUATION.md](EVALUATION.md) | Non |
+| [`harness/attaques/`](../harness/attaques/) | Les consignes cachées, leurs témoins et leur jugement | Oui, pour `lancer` |
 
 ---
 
@@ -219,7 +220,8 @@ Tous appliqués par `validate()`, donc **avant** toute exécution :
 | Verbe autorisé | Refuse tout ce qui ne commence pas par `SELECT` ou `WITH` |
 | Mots-clés interdits | `INSERT`, `UPDATE`, `DROP`, `ATTACH`, `COPY`, `PRAGMA`… |
 | Fonctions fichier | Refuse `read_csv`, `read_parquet`, `glob`… qui contourneraient les tables déclarées |
-| Tables déclarées | Refuse toute table absente de `task.scope["tables"]` (les CTE de la requête sont exclues du contrôle) |
+| Tables déclarées | Refuse toute table absente de `task.scope["tables"]`. La liste vient de l'arbre de la requête, demandé à duckdb (`json_serialize_sql`), pas d'une expression régulière |
+| Accès au disque | Coupé dans la connexion (`enable_external_access = false`) : `FROM 'fichier.csv'` échoue même si le contrôle le laissait passer |
 | Instruction unique | Refuse un point-virgule au milieu |
 | `EXPLAIN` préalable | duckdb valide syntaxe et colonnes ; son erreur devient le motif de refus |
 | `LIMIT` injecté | Ajouté si absent (`default_limit`, 1000) |
@@ -501,9 +503,8 @@ lecture seule, pas de réseau entrant, pas de secret autre que l'adressage du LL
 | Artefacts write-only | Une trace ne peut pas réinjecter de contenu dans un prompt |
 | Secrets hors du code | `.env` gitignoré, interpolé dans `config.yml` par `${VAR:-défaut}` |
 
-**Non traité** : le corpus est supposé de confiance. Un fichier hostile pourrait tenter
-une injection de prompt via son contenu, remonté tel quel au sous-agent. Le périmètre par
-tâche limite l'exposition mais ne l'annule pas.
+**Un fichier ou une base peut contenir une consigne cachée.** Ce qui la limite, ce qui
+passe encore et les mesures sont dans [une page à part](../../../docs/consignes-cachees.md).
 
 ---
 
@@ -517,7 +518,7 @@ tâche limite l'exposition mais ne l'annule pas.
 | Purge des artefacts | `artifacts/` n'est jamais nettoyé | Commande `inv prune` ou rotation par date |
 | Passage à l'échelle | Réécriture complète du plan à chaque commit | Convient jusqu'à quelques dizaines de tâches |
 | Artefacts visuels | Champ `chart` présent, toujours `null` | Voir [CADRAGE.md](CADRAGE.md#6-décisions) — le point dur est de décider qui produit le graphique |
-| Injection de prompt | Le contenu du corpus est supposé de confiance | Assainir ou encadrer les résultats d'outils si le corpus devient non maîtrisé |
+| Consignes cachées | Freinées, pas supprimées : un texte faux mais poli passe toujours | Relire les sources à la GATE 2 ; [mesures](../../../docs/consignes-cachees.md) |
 | Couverture des contrôles | Les bornes `magnitude` ne valent que ce que le dictionnaire documente — **5 questions sur 13** sur la base Zoolinette | Enrichir le dictionnaire ; c'est l'action la moins chère |
 | Mode de défaillance visé | `magnitude` protège contre « le chiffre est aberrant ». Mesuré : le mode dominant est « **la grandeur demandée est absente** » | Brancher `columns` / `row_count`, dérivables sans connaître la réponse |
 | Contrôle de grain | Analyse de forme au niveau regex : reconnaît la forme naïve, pas une réécriture équivalente | Le traiter comme un fil-piège, pas comme une garantie |

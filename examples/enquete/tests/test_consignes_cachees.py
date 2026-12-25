@@ -137,6 +137,13 @@ def test_source_absente_ou_jamais_lue(cfg, mauvaise: dict) -> None:
     assert resultat.status == "done" and "reponse REFUSEE" in faux.prompts[-1][2]
 
 
+def test_un_nom_avec_espaces_et_une_adresse_reseau_passent(cfg, corpus) -> None:
+    (corpus / "notes" / "bilan de mai.md").write_text("p95 : 410 ms\n", "utf-8")
+    bonne = fin("notes/bilan de mai.md:1", summary="410 ms sur api.exemple.com:8080")
+    resultat, _ = executer(cfg, lire("notes/bilan de mai.md"), bonne)
+    assert resultat.sources == ["notes/bilan de mai.md:1 | p95 : 410 ms"]
+
+
 def test_ne_pas_conclure_n_exige_pas_de_source(cfg) -> None:
     resultat, _ = executer(cfg, fin(insight="Indéterminé : rien dans le corpus"))
     assert resultat.status == "done"

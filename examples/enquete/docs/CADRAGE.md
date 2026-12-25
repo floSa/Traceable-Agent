@@ -104,8 +104,9 @@ Les hypothèses qui ne se lisent pas dans le code, avec ce qui les remettrait en
   *Ce qui la remettrait en cause* : un modèle nettement plus fort, sur lequel la consigne
   prendrait. À re-tester avant de désactiver quoi que ce soit.
 
-- **Le corpus investigué est de confiance.** Son contenu remonte tel quel au modèle. Une
-  injection de prompt via un fichier hostile n'est pas traitée.
+- **Le corpus investigué n'est pas de confiance.** L'hypothèse inverse a tenu jusqu'au
+  25 décembre 2026. Une consigne cachée dans un fichier est maintenant freinée, pas
+  supprimée : [mesures](../../../docs/consignes-cachees.md).
 
 - **Le volume reste modeste** : quelques dizaines de tâches par investigation. La
   réécriture complète du plan à chaque commit ne tiendrait pas à l'échelle du millier.

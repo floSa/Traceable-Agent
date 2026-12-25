@@ -58,6 +58,7 @@ Cette brique peut aider à tenir un journal. Elle ne rend pas un système confor
 ## 2. Limites
 
 - **Une réponse fausse mais bien écrite ne se voit pas.** Mauvais outil, calcul de tête, outil bogué : rien. Seul un [contrôle métier](brancher.md#9-ajouter-des-contrôles-métier) les attrape.
+- **Une consigne cachée dans un document peut encore tromper l'agent.** Le diagnostic en repère les formes courantes, pas les autres ([mesures](consignes-cachees.md)).
 - **Un signal n'est pas une cause.** Les règles ne classent pas les signaux par gravité.
 - **Outils demandés dans du texte** : les répétitions et les oublis sont invisibles, sans avertissement ([piège 1](brancher.md#11-pièges-rencontrés)).
 - **Les nœuds LangGraph dessinés à la main** n'apparaissent qu'avec `@ta.step`.

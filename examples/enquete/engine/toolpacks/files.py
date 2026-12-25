@@ -105,20 +105,31 @@ class FilesToolPack(BasePack):
         Le modele ne donne que l'adresse : c'est le code qui recopie la ligne. Une
         reference `fichier:ligne` glissee dans la prose passe le meme controle.
         """
-        citees = [s for brut in sources for s in _REFERENCE.findall(brut)]
+        extensions = {Path(lue.rpartition(":")[0]).suffix for lue in self.lignes_lues}
+        citees = [r for brut in sources for r in self._references(brut)]
+        # dans la prose, « serveur.local:8080 » n'est pas une source
+        ecrites = [r for r in self._references(prose) if Path(r.rpartition(":")[0]).suffix in extensions]
         if not citees:
             return [], (
                 "aucune source valable. Ajoute dans `sources` les lignes lues qui prouvent ta "
                 "reponse, au format 'chemin/fichier.md:12'. Si rien ne permet de conclure, "
                 'commence insight par "Indetermine :".'
             )
-        inconnues = [s for s in [*citees, *_REFERENCE.findall(prose)] if s not in self.lignes_lues]
+        inconnues = [s for s in [*citees, *ecrites] if s not in self.lignes_lues]
         if inconnues:
             return [], (
                 f"sources jamais lues pendant cette tache : {sorted(set(inconnues))}. "
                 "Ne cite que des lignes rendues par `grep` ou `read`."
             )
         return [f"{s} | {self.lignes_lues[s]}" for s in dict.fromkeys(citees)], ""
+
+    def _references(self, texte: str) -> list[str]:
+        """Les `fichier:ligne` d'un texte. Un nom lu peut contenir des espaces."""
+        trouvees = []
+        for r in _REFERENCE.findall(texte):
+            entiere = (lue for lue in self.lignes_lues if lue.endswith(f" {r}") and lue in texte)
+            trouvees.append(next(entiere, r))
+        return trouvees
 
     def scope_hint(self) -> str:
         """Le format de `scope`, illustre avec l'arborescence REELLE."""

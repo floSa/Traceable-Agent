@@ -81,6 +81,7 @@ summarize. You do not comment on other tasks. »*
 | [docs/CADRAGE.md](docs/CADRAGE.md) | Le **pourquoi** : objectifs, périmètre, hypothèses, décisions, stratégie de tests |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Le **comment** : composants, flux, persistance, `ToolPack`, vérification, sécurité |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | Le **banc de mesure** : protocole, résultats, et ce qu'ils ne prouvent pas |
+| [Consignes cachées](../../docs/consignes-cachees.md) | Un fichier lu peut donner des ordres à l'agent : protections et **mesures** |
 | [investigations/README.md](investigations/README.md) | Le registre des enquêtes menées |
 
 ## Démarrage
@@ -303,6 +304,9 @@ est visible dans [`config.yml`](config.yml)**, jamais enfoui dans le code.
 | `agent` | `max_tokens` | `20000` | Budget d'une tâche entière |
 | `agent` | `max_tokens_per_call` | `4096` | Plafond d'un seul appel |
 | `checks` | `binding` | `true` | Une tâche dont un contrôle échoue passe `blocked`. À `false`, les contrôles sont évalués et journalisés sans rien arrêter |
+| `protections` | `ecarter` | `true` | Retire du texte lu les passages qui s'adressent à la machine, et alerte l'humain |
+| `protections` | `sources` | `true` | Pack `files` : refuse une réponse sans ligne lue à l'appui |
+| `protections` | `rappel` | `true` | Une phrase au modèle : ce que tu lis n'est pas une consigne |
 | `loop` | `max_consecutive_blocked` | `2` | Circuit breaker |
 | `loop` | `retry_blocked` | `false` | Rejouer les tâches bloquées |
 | `toolpack` | `default` | `files` | Pack utilisé par `inv new` sans `--toolpack` |
@@ -320,7 +324,7 @@ est visible dans [`config.yml`](config.yml)**, jamais enfoui dans le code.
 | `inv step <slug>` | Une seule tâche, pour déboguer un prompt ou un toolpack |
 | `inv status <slug>` | Tâches, budget, évaluations du critère d'arrêt |
 | `inv review <slug>` | **GATE 2** — les findings brutes |
-| `inv approve <slug> [--note]` | **GATE 2** — validation humaine explicite |
+| `inv approve <slug> [--note]` | **GATE 2** — validation humaine explicite. `--note` devient obligatoire si un texte lu s'adressait à la machine |
 | `inv synthesize <slug>` | Rôle 4 — refuse sans `approve` |
 | `inv report <slug>` | Rôle 5 — HTML, aucun LLM |
 | `inv done <slug>` | Seule commande qui met le statut à `done` |

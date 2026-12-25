@@ -34,6 +34,7 @@ Deux conséquences :
 | [journal.py](../src/traceable_agent/journal.py) | Masque, coupe et écrit |
 | [reader.py](../src/traceable_agent/reader.py) | Relit les fichiers et refait l'arbre |
 | [diagnose.py](../src/traceable_agent/diagnose.py) | Les règles |
+| [suspect.py](../src/traceable_agent/suspect.py) | Reconnaît un texte qui s'adresse à la machine |
 | [html.py](../src/traceable_agent/html.py) | La page : sans JavaScript, sans ressource externe, tout texte échappé |
 | [export.py](../src/traceable_agent/export.py) | L'envoi vers une plateforme |
 | [cli.py](../src/traceable_agent/cli.py) | La commande `traceable` |

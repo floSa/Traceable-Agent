@@ -12,7 +12,7 @@ import pytest
 from conftest import make_plan
 
 from engine.agent import run_task
-from engine.config import AgentConfig, Config, SqlPackConfig, ProtectionsConfig, ToolpackConfig
+from engine.config import AgentConfig, Config, SqlPackConfig, ToolpackConfig
 from engine.plan import PlanStore
 from engine.providers import FakeProvider
 from engine.toolpacks.base import Ok, Refus, ToolPack, build_toolpack

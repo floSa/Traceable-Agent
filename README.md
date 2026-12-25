@@ -18,6 +18,7 @@
 | [Comprendre un diagnostic](docs/diagnostic.md) | Chaque signal, un exemple, quoi regarder ensuite |
 | [Format et architecture](docs/ARCHITECTURE.md) | Les fichiers, le schéma, l'export, le coût, les licences |
 | [Choix et état de l'art](docs/CADRAGE.md) | Les raisons, et quand préférer Langfuse ou TraceSage |
+| [Consignes cachées dans les fichiers lus](docs/consignes-cachees.md) | Quinze attaques contre le moteur d'enquête : ce qui les arrête, ce qui passe encore |
 | [Données sensibles, limites, non testé](docs/limites.md) | À lire avant de tracer de vraies données |
 
 ## Installer
@@ -86,6 +87,7 @@ Un signal dit **où** regarder, pas pourquoi. [Comprendre un diagnostic](docs/di
 
 - **Une réponse fausse mais bien écrite.** Mauvais outil choisi, calcul de tête, outil bogué : aucun signal. Il faut ajouter un [contrôle métier](docs/brancher.md#9-ajouter-des-contrôles-métier).
 - **Une erreur que votre code rend comme un texte ordinaire.** Déclarez-la avec `outil.error(...)` ou `ta.check(...)`.
+- **Toutes les consignes cachées.** Un document piégé peut tromper l'agent ; le diagnostic n'en signale que les [formes courantes](docs/consignes-cachees.md).
 - **Les données personnelles.** Les traces sont en clair ; seuls les clés et mots de passe courants sont masqués.
 
 La liste complète est dans [les limites](docs/limites.md#2-limites).
