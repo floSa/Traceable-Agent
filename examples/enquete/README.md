@@ -6,7 +6,7 @@
 ![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.13-E92063?logo=pydantic&logoColor=white)
 ![Typer](https://img.shields.io/badge/Typer-0.27-0B7285)
-![LLM](https://img.shields.io/badge/LLM-chat_(service_central)-412991?logo=openai&logoColor=white)
+![LLM](https://img.shields.io/badge/LLM-compatible_OpenAI-412991?logo=openai&logoColor=white)
 
 > Toutes les commandes de ce document se lancent depuis `examples/enquete/`.
 >
@@ -96,37 +96,30 @@ uv sync
 cp .env.example .env
 ```
 
-### Le modèle : service LLM central, pas d'Ollama local
+### Le modèle : un serveur compatible OpenAI, à fournir
 
-Ce projet **ne lance pas son propre serveur LLM**. Il consomme le service mutualisé
-`~/mes_projets/Projet-IA/LLM-Service` (LiteLLM devant llama.cpp), qui expose un
-endpoint OpenAI-compatible. C'est le cas « application `uv` locale » de son guide
-`docs/brancher-un-projet.md`.
+Ce moteur ne lance pas son propre serveur LLM et n'en télécharge aucun. Il appelle
+`/chat/completions` sur le serveur de votre choix (llama.cpp, LiteLLM, vLLM, Ollama…).
+Réglez l'adresse, le nom du modèle et la clé dans `.env` :
 
 ```bash
-cd ~/mes_projets/Projet-IA/LLM-Service && ./scripts/demarrer.sh
+INV_LLM_BASE_URL=http://127.0.0.1:8080/v1
+INV_LLM_MODEL=chat
+INV_LLM_API_KEY=votre-clé
 ```
+
+Vérifiez que le modèle est bien là :
 
 ```bash
 curl -s -H "Authorization: Bearer <clé>" http://127.0.0.1:8080/v1/models
 ```
 
-La clé est la clé propre de l'application, jamais la clé maîtresse du service. Elle est
-créée et écrite dans le `.env` (avec l'adresse hôte) par :
-
-```bash
-~/mes_projets/Projet-IA/LLM-Service/scripts/cle.sh creer traceable-agent \
-  --dans "$PWD/.env" --noms INV_LLM_BASE_URL,INV_LLM_API_KEY --hote
-```
-
-Procédure : `LLM-Service/docs/brancher-une-application.md`. Révocation :
-`scripts/cle.sh revoquer traceable-agent` ; consommation : `scripts/cle.sh consommation`
-(depuis le dépôt LLM-Service).
+Les essais ont été faits avec Qwen3.5-4B, servi par llama.cpp derrière LiteLLM, sous le nom
+`chat`. Sans modèle, `uv run pytest` couvre tout le moteur.
 
 | Accès | URL | Note |
 |---|---|---|
 | Endpoint LLM (hôte) | `http://127.0.0.1:8080/v1` | Valeur par défaut du `.env` |
-| Endpoint LLM (réseau `llm-net`) | `http://llm-central:8080/v1` | Si ce projet est un jour conteneurisé |
 | Rapport HTML | `investigations/<date>_<slug>/results/*_report.html` | Fichier local, à ouvrir dans un navigateur |
 
 ## Exemple de bout en bout
@@ -237,7 +230,11 @@ Le dépôt embarque un banc de mesure falsifiable : **13 questions** sur une bas
 **1 659 181 lignes**, dont les réponses ont été vérifiées en exécutant le SQL hors de
 tout agent.
 
+Avec un modèle réglé dans `.env`, construire d'abord la base (une fois), puis mesurer :
+
 ```bash
+uv sync --extra sql
+uv run python -m harness.load_base
 uv run python -m harness.battery --target agent --scope --checks
 ```
 
@@ -282,9 +279,9 @@ est visible dans [`config.yml`](config.yml)**, jamais enfoui dans le code.
 
 | Variable | Défaut | Effet |
 |---|---|---|
-| `INV_LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | Endpoint OpenAI-compatible du service central |
-| `INV_LLM_MODEL` | `chat` | Modèle servi (Qwen3.5) ; défaut universel du parc |
-| `INV_LLM_API_KEY` | *(aucun)* | Obligatoire : clé propre `traceable-agent` (`LLM-Service/scripts/cle.sh creer`), jamais la clé maîtresse du service central |
+| `INV_LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | Endpoint compatible OpenAI |
+| `INV_LLM_MODEL` | `chat` | Nom du modèle chez votre serveur |
+| `INV_LLM_API_KEY` | *(aucun)* | Clé de votre serveur |
 
 ### `config.yml`
 
@@ -368,9 +365,8 @@ ajoutée après un échec observé.
 
 ### Branchement sur le service central (2026-11-11) : ce que le modèle `chat` a imposé
 
-Migration de l'Ollama local (`gemma4:e4b`) vers le service LLM central
-(`~/mes_projets/Projet-IA/LLM-Service`, modèle `chat` = Qwen3.5), endpoint
-`http://127.0.0.1:8080/v1`. Aucune bibliothèque à changer : ce projet appelait déjà
+Migration de l'Ollama local (`gemma4:e4b`) vers un serveur partagé (modèle `chat` =
+Qwen3.5), endpoint `http://127.0.0.1:8080/v1`. Aucune bibliothèque à changer : ce projet appelait déjà
 `/chat/completions` en HTTP brut via `httpx`, jamais l'API native d'Ollama. Deux
 différences mesurées en run réel :
 
@@ -387,10 +383,9 @@ différences mesurées en run réel :
    brief de 5 tâches, 1440 tokens ; premier `inv step` : tâche `done`, 8 appels d'outil,
    8703 tokens.
 
-### Clé propre sur le service central (2026-11-14)
+### Essai réel (2026-11-14)
 
-L'application n'utilise plus la clé maîtresse du service : elle a reçu sa clé propre
-`traceable-agent` (`cle.sh creer`, voir plus haut). Essai réel avec cette clé :
+Avec une clé propre à l'application :
 `uv run inv new "Pourquoi le churn des clients Entreprise a-t-il augmente au premier semestre 2026 ?" --yes`
 → plan d'enquête écrit, 1 604 tokens.
 
@@ -450,7 +445,7 @@ examples/enquete/
 │       └── results/        # snapshots datés immuables
 ├── corpus/                 # le corpus de démonstration
 ├── docs/                   # CADRAGE (pourquoi), ARCHITECTURE (comment), EVALUATION (mesure)
-├── data/                   # base et export Retail-Animalerie-Exemple — gitignoré, ~236 Mo
+├── data/                   # export versionné (~6 Mo) ; base construite par load_base (~180 Mo), non versionnée
 ├── tests/
 ├── config.yml              # les six paramètres explicites
 └── .env.example
@@ -511,6 +506,5 @@ mv data/*.duckdb data/*_dictionnaire.md examples/enquete/data/
 | jinja2 3.1.6 | Templates (plan, rapport) | BSD-3-Clause |
 | duckdb 1.5.5 | Base analytique, extra `sql` uniquement | MIT |
 | pytest 9.1.1 | Tests | MIT |
-| Ollama | Serveur LLM (service central mutualisé) | MIT |
-| `gemma4:e4b` | Modèle | Gemma Terms of Use (Google) — pas une licence OSI |
+| Serveur et modèle | Au choix, non fournis | Celles de votre choix |
 | **Ce projet** | Code applicatif | MIT — Copyright (c) 2026 floSa |

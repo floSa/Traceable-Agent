@@ -10,9 +10,8 @@ seule fois, dans `BaseProvider`, donc `FakeProvider` l'exerce a l'identique :
 tester la boucle sans LLM teste aussi le mecanisme qui rend un petit modele
 exploitable.
 
-Cible : le service LLM central (`~/mes_projets/Projet-IA/LLM-Service`), endpoint
-OpenAI-compatible `http://127.0.0.1:8080/v1` (ou `http://llm-central:8080/v1` depuis
-un conteneur attache au reseau `llm-net`), modele `chat`.
+Cible : tout serveur compatible OpenAI, par defaut `http://127.0.0.1:8080/v1`,
+modele `chat`.
 """
 
 from __future__ import annotations

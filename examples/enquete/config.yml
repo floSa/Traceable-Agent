@@ -10,9 +10,7 @@ paths:
   investigations: ./investigations
 
 # -----------------------------------------------------------------------------
-# Couche modele — pointe sur le service LLM central
-# (~/mes_projets/Projet-IA/LLM-Service), endpoint OpenAI-compatible. Aucun
-# Ollama propre a ce projet.
+# Couche modele — tout serveur compatible OpenAI, non fourni par ce depot.
 # -----------------------------------------------------------------------------
 llm:
   base_url: ${INV_LLM_BASE_URL:-http://127.0.0.1:8080/v1}

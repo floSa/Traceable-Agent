@@ -63,7 +63,7 @@ CLI (`inv`), qui appelle un service LLM externe et mutualisé.
 | Templates | jinja2 | 3.1.6 |
 | Base analytique (extra `sql`) | duckdb | 1.5.5 |
 | Tests | pytest | 9.1.1 |
-| Modèle | `chat` via le service central `LLM-Service` | endpoint `http://127.0.0.1:8080/v1` |
+| Modèle | `chat` (Qwen3.5) sur un serveur compatible OpenAI | endpoint `http://127.0.0.1:8080/v1` |
 
 **Aucun framework d'agents.** La boucle fait **185 lignes** de code, lisibles d'un trait.
 
