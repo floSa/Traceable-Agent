@@ -158,7 +158,7 @@ La taille grandit vite parce que chaque appel de modèle réenregistre toute la 
 ## 8. Tests
 
 ```bash
-git clone -b brique-tracabilite https://github.com/floSa/Traceable-Agent && cd Traceable-Agent
+git clone https://github.com/floSa/Traceable-Agent && cd Traceable-Agent
 uv sync
 uv run pytest
 ```

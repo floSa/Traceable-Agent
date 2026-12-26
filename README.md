@@ -26,13 +26,11 @@
 Il faut Python 3.12 ou plus, et [uv](https://docs.astral.sh/uv/). Dans votre projet :
 
 ```bash
-uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite"
+uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent"
 echo "traces/" >> .gitignore
 ```
 
 Le paquet s'appelle `agent-tracable`, car `traceable-agent` est pris sur PyPI par un autre produit. L'import reste `traceable_agent`.
-
-`@brique-tracabilite` est la branche qui contient la brique : la branche principale n'a encore que l'ancien moteur, et `uv add` y échoue.
 
 ## Brancher en cinq minutes
 
@@ -97,7 +95,7 @@ La liste complète est dans [les limites](docs/limites.md#2-limites).
 Avec un faux modèle : ni clé, ni réseau une fois installé.
 
 ```bash
-git clone -b brique-tracabilite https://github.com/floSa/Traceable-Agent && cd Traceable-Agent
+git clone https://github.com/floSa/Traceable-Agent && cd Traceable-Agent
 uv sync
 uv run python examples/react_langgraph.py
 ```
@@ -109,6 +107,8 @@ uv run python examples/react_langgraph.py
 | [boucle_maison.py](examples/boucle_maison.py) | Une boucle sans cadre d'agent |
 | [mcp_client.py](examples/mcp_client.py) | Des outils sur un serveur MCP |
 | [enquete/](examples/enquete/README.md) | Un cas complet : le moteur d'enquête qui occupait la racine de ce dépôt, avec sa propre documentation |
+
+Les exemples jouent des pannes exprès. `mcp_client.py` affiche donc la pile d'erreur de `vacances.txt` : c'est normal.
 
 Pour utiliser un vrai modèle compatible OpenAI : `LLM_BASE_URL`, `LLM_MODEL` et `LLM_API_KEY`.
 

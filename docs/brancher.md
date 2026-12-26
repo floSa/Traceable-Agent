@@ -32,13 +32,11 @@ Ce guide part de zéro. Vous n'avez pas besoin de connaître OpenTelemetry.
 Il faut Python 3.12 ou plus, et [uv](https://docs.astral.sh/uv/). Dans le dossier de votre projet (celui du `pyproject.toml` ; sinon, `uv init` le crée) :
 
 ```bash
-uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite"
+uv add "agent-tracable @ git+https://github.com/floSa/Traceable-Agent"
 echo "traces/" >> .gitignore
 ```
 
 Le paquet s'appelle `agent-tracable`, l'import `traceable_agent`. Sans `pyproject.toml`, avec un environnement déjà créé : `uv pip install` et la même adresse, puis `traceable` au lieu de `uv run traceable`.
-
-`@brique-tracabilite` est la branche qui contient la brique.
 
 La deuxième ligne compte : les traces contiennent vos échanges **en clair**. Elles ne doivent pas partir dans git.
 
@@ -73,7 +71,7 @@ echo "loyer 700, courses 300" > budget.txt
 Il faut l'option `langgraph`, qui installe l'instrumentation officielle d'OpenTelemetry pour LangChain :
 
 ```bash
-uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite" langchain langchain-openai
+uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent" langchain langchain-openai
 ```
 
 ```python
@@ -192,7 +190,7 @@ Si un nœud lance un agent Pydantic AI, passez `instrument=["langgraph", "pydant
 Comme pour LangGraph. Le sous-agent se range sous l'outil `task` qui l'a appelé.
 
 ```bash
-uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent@brique-tracabilite" deepagents langchain-openai
+uv add "agent-tracable[langgraph] @ git+https://github.com/floSa/Traceable-Agent" deepagents langchain-openai
 ```
 
 ```python
