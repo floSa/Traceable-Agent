@@ -1,4 +1,4 @@
-# Évaluation — le banc de mesure Zoolinette
+# Évaluation — le banc de mesure Retail-Animalerie-Exemple
 
 Ce document décrit **comment le moteur est mesuré**, et ce que les mesures disent —
 y compris quand elles ne disent rien. Pour le **pourquoi** voir [CADRAGE.md](CADRAGE.md),
@@ -61,7 +61,7 @@ grandeur contrainte n'était pas identifiable dans le résultat. Ni un succès, 
 
 | Module | Rôle |
 |---|---|
-| [`harness/load_base.py`](../harness/load_base.py) | Construit `data/zoolinette.duckdb` depuis l'export, et **refuse d'écrire** si un volume dérive |
+| [`harness/load_base.py`](../harness/load_base.py) | Construit `data/animalerie_exemple.duckdb` depuis l'export, et **refuse d'écrire** si un volume dérive |
 | [`harness/reference_questions.py`](../harness/reference_questions.py) | Lit les 13 questions, en dérive périmètre, valeurs attendues et contrôles |
 | [`harness/battery.py`](../harness/battery.py) | Passe les questions à une cible et rend les compteurs |
 
@@ -83,7 +83,7 @@ qu'annonce le `MANIFEST.md` de l'export et **refuse d'écrire la base** si un co
 La dérive redevient bruyante, ce qui était tout l'objet de la décision d'origine.
 
 Les données sont **100 % synthétiques**, graine 42, aucune donnée réelle d'enseigne.
-« Zoolinette » est une enseigne inventée.
+« Retail-Animalerie-Exemple » est une enseigne inventée.
 Seule exception, la table `weather`, qui porte de la vraie météo historique d'Open-Meteo.
 
 ### Les réponses attendues ne sont pas parsées
@@ -123,8 +123,8 @@ uv sync --extra sql
 uv run python -m harness.load_base
 ```
 
-Attendu : `data/zoolinette.duckdb` (~180 Mo, 1 659 181 lignes) et
-`data/zoolinette_dictionnaire.md`, tous deux **générés donc gitignorés**. Le chargeur refuse
+Attendu : `data/animalerie_exemple.duckdb` (~180 Mo, 1 659 181 lignes) et
+`data/animalerie_exemple_dictionnaire.md`, tous deux **générés donc gitignorés**. Le chargeur refuse
 d'écrire si un volume ne tombe pas juste.
 
 Mesurer :

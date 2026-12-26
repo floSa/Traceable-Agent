@@ -94,7 +94,7 @@ Grain : un SKU. 60 SKU sur 8 univers.
 | `sku_id` | VARCHAR **PK** | `SKU001`…`SKU060` |
 | `sku_label` | TEXT | libellé commercial |
 | `commodity_group` | TEXT | univers — voir répartition ci-dessous |
-| `brand` | TEXT | `Zoolinette Sélection` (18), `Ligne Prestige` (12), puis 7 marques nationales |
+| `brand` | TEXT | `Animalerie Exemple Sélection` (18), `Ligne Prestige` (12), puis 7 marques nationales |
 | `brand_type` | TEXT | `distributeur` (18), `exclusive` (12), `nationale` (30) |
 | `is_eb` | SMALLINT | exclusivité enseigne — équivaut à `brand_type = 'exclusive'` |
 | `is_pl` | SMALLINT | marque de distributeur — équivaut à `brand_type = 'distributeur'` |

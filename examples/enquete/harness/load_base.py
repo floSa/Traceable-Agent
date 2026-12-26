@@ -1,4 +1,4 @@
-"""Construit `data/zoolinette.duckdb` a partir de l'export versionne.
+"""Construit `data/animalerie_exemple.duckdb` a partir de l'export versionne.
 
 L'export vit dans `data/export/`, **dans ce depot**, au format Parquet — six
 megaoctets pour 1,66 million de lignes. C'est ce qui rend le banc reproductible
@@ -11,7 +11,7 @@ chargeur de `data-analyst-agent`.
     uv run python -m harness.load_base
 
 Origine des donnees : un generateur a graine fixe (42), variante complete cinq
-ans. Elles sont **100 % synthetiques** — « Zoolinette » est une enseigne
+ans. Elles sont **100 % synthetiques** — « Retail-Animalerie-Exemple » est une enseigne
 inventee, aucune donnee ne vient d'une vraie — a une exception pres, la table `weather`, qui porte de la vraie meteo historique d'Open-Meteo.
 """
 
@@ -108,7 +108,7 @@ def charger(export: Path, cible: Path) -> None:
     finally:
         con.close()
 
-    dictionnaire = cible.parent / "zoolinette_dictionnaire.md"
+    dictionnaire = cible.parent / "animalerie_exemple_dictionnaire.md"
     shutil.copyfile(export / "dictionnaire.md", dictionnaire)
     print(f"OK  {cible} ({cible.stat().st_size / 1e6:.0f} Mo)")
     print(f"OK  {dictionnaire}")
@@ -117,7 +117,7 @@ def charger(export: Path, cible: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", type=Path, default=Path("data/export"))
-    parser.add_argument("--out", type=Path, default=Path("data/zoolinette.duckdb"))
+    parser.add_argument("--out", type=Path, default=Path("data/animalerie_exemple.duckdb"))
     args = parser.parse_args()
     charger(args.export.resolve(), args.out.resolve())
 

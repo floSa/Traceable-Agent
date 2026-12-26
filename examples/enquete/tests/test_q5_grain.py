@@ -68,7 +68,7 @@ GROUP BY st.store_type
 
 @pytest.fixture
 def base(tmp_path: Path) -> Path:
-    """Une mini-base au schema de Zoolinette, avec de vrais chiffres.
+    """Une mini-base au schema de Retail-Animalerie-Exemple, avec de vrais chiffres.
 
     Deux magasins, deux SKU, deux jours. Panier article reel : 2,5 articles par
     ticket — dans l'ordre de grandeur documente. La requete naive duplique

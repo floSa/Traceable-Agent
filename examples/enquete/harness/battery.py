@@ -243,7 +243,7 @@ def main() -> None:
     parser.add_argument("--target", choices=("daa-api", "agent"), default="agent")
     parser.add_argument("--base-url", default="http://localhost:8000", help="cible daa-api")
     parser.add_argument("--export", type=Path, default=Path("data/export"))
-    parser.add_argument("--database", type=Path, default=Path("data/zoolinette.duckdb"))
+    parser.add_argument("--database", type=Path, default=Path("data/animalerie_exemple.duckdb"))
     parser.add_argument("--config", default="config.yml")
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--scope", action="store_true", help="perimetre issu du SQL de reference")

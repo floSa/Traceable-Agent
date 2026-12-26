@@ -131,13 +131,13 @@ toolpack:
     max_file_bytes: 200000
 
   sql:
-    database: ./data/zoolinette.duckdb
+    database: ./data/animalerie_exemple.duckdb
     # Le dictionnaire de la source : le DDL dit les types, lui dit ce que les
     # donnees VEULENT DIRE (6 pieges de modelisation, ordres de grandeur).
     # Injecte dans la description du pack, donc AVANT la question — un modele
     # qui apprend au 3e tour que le e-commerce est une ligne de `stores` a deja
     # rendu son top magasins.
-    dictionary: ./data/zoolinette_dictionnaire.md
+    dictionary: ./data/animalerie_exemple_dictionnaire.md
     max_dictionary_chars: 12000
     default_limit: 1000  # LIMIT injecte si la requete n'en a pas
     max_rows: 5000

@@ -14,8 +14,8 @@ Fichier généré par `python -m src.export_db` — ne pas éditer à la main.
 |---|---|---:|---:|---:|---|
 | `stores` | référentiel (cœur) | 13 | 9 | 0.0 Mo | `29baf74a0d5f…` |
 | `store_hours` | enrichissement | 91 | 5 | 0.0 Mo | `b596ebdf10ff…` |
-| `products` | référentiel (cœur) | 60 | 9 | 0.0 Mo | `e1ccf5ad8573…` |
-| `promo_calendar` | référentiel (cœur) | 56 | 9 | 0.0 Mo | `287a2363b106…` |
+| `products` | référentiel (cœur) | 60 | 9 | 0.0 Mo | `95a54417e43d…` |
+| `promo_calendar` | référentiel (cœur) | 56 | 9 | 0.0 Mo | `92940f7fb2a8…` |
 | `promo_scope` | jointure N-N (cœur) | 349 | 2 | 0.0 Mo | `f742e6728f2b…` |
 | `inflation` | enrichissement | 66 | 4 | 0.0 Mo | `662c6a8362e9…` |
 | `weather` | enrichissement | 26 130 | 6 | 1.1 Mo | `1ff637db3133…` |

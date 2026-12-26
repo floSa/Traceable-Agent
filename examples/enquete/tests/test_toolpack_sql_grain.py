@@ -54,7 +54,7 @@ GROUP BY st.store_type
 
 @pytest.fixture
 def base(tmp_path: Path) -> Path:
-    """Une base au schema de Zoolinette, vide : on teste `validate`, pas les chiffres."""
+    """Une base au schema de Retail-Animalerie-Exemple, vide : on teste `validate`, pas les chiffres."""
     chemin = tmp_path / "mini.duckdb"
     con = duckdb.connect(str(chemin))
     con.execute("CREATE TABLE stores (store_id TEXT, store_type TEXT)")

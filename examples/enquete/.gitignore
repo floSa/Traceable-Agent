@@ -18,6 +18,6 @@ investigations/*/
 # Le jeu d'epreuve est versionne au format Parquet (~6 Mo) : le banc doit etre
 # reproductible sur une autre machine sans acces a un second depot.
 # Ce qui est GENERE ne l'est pas.
-data/zoolinette.duckdb
-data/zoolinette_dictionnaire.md
+data/animalerie_exemple.duckdb
+data/animalerie_exemple_dictionnaire.md
 data/export/tables/*.csv
